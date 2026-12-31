@@ -327,6 +327,31 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
+    public void A_line_can_have_its_own_order()
+    {
+        _bench.MoveUpFor("4.2", _bench.Steps[2]);
+        Assert.Equal(["Server", "Client", "Worker"], _bench.StepsOf("4.2").Select(s => s.Item.Name));
+        Assert.Equal(["Server", "Worker", "Client"], _bench.StepsOf("main").Select(s => s.Item.Name));
+
+        // A program added to the default later follows its neighbour.
+        _bench.Steps.Insert(1, new Step { Name = "Bridge" });
+        Assert.Equal(["Server", "Bridge", "Client", "Worker"], _bench.StepsOf("4.2").Select(s => s.Item.Name));
+        Assert.Equal(_bench.StepsOf("4.2").Select(s => s.Item.Name),
+            Items.Of(_bench.Steps, SetupFile.Read(SetupFile.Write(_bench.Setup))!.Lines["4.2"].Steps).Select(s => s.Item.Name));
+
+        _bench.DefaultOrder<Step>("4.2");
+        Assert.Empty(_bench.Setup.Lines);
+    }
+
+    [Fact]
+    public void Moving_back_forgets_the_own_order()
+    {
+        _bench.MoveUpFor("4.2", _bench.Steps[2]);
+        _bench.MoveUpFor("4.2", _bench.Steps[1]);
+        Assert.Empty(_bench.Setup.Lines);
+    }
+
+    [Fact]
     public void Lines_go_along_in_the_setup_file_and_imported_changes_stay_off()
     {
         var change = new Change { Target = "a.json", Key = "A", Value = "secret" };

@@ -64,12 +64,15 @@ internal sealed partial class MainWindow
             Texts.T("Started from top to bottom, stopped from bottom to top. Command lines get Ctrl+C.",
                 "Gestartet von oben nach unten, beendet von unten nach oben. Konsolen bekommen Strg+C.")));
         page.Children.Add(LineTabs());
+        if (_line.Length > 0 && _bench.Differences(_line) is { Steps.Order.Count: > 0 })
+            page.Children.Add(Row(8, Label(Texts.T($"{_line} has its own order.", $"{_line} hat eine eigene Reihenfolge."), 14, color: "Dim"),
+                Button("DefaultOrder", Texts.T("Use default order", "Reihenfolge wie Standard"), () => { _bench.DefaultOrder<Step>(_line); Draw(); })));
         foreach (var (item, origin, i) in Rows(_bench.Steps, _bench.StepsOf))
         {
             var step = item;
             if (origin is Origin.Default or Origin.Off && _line.Length > 0)
             {
-                page.Children.Add(Inherited(step, origin, i, step.Name, step.Program));
+                page.Children.Add(Inherited(step, origin, i, step.Name, step.Program, sortable: true));
                 continue;
             }
             var shows = Choice("Shows" + i, [Texts.T("Command line", "Konsole"), Texts.T("Window", "Fenster")], (int)step.Shows, v => { step.Shows = (Shows)v; _bench.Edited(); }, 130);
