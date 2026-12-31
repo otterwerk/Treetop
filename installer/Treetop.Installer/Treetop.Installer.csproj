@@ -1,0 +1,13 @@
+<Project Sdk="InstallKit.Sdk/2.0.0">
+  <!--
+    dotnet build installer/Treetop.Installer -c Release -p:Version=0.1.0 -p:InstallKitBuildOnBuild=true
+    Writes bin/installer/Release/Treetop.msi. Treetop is for Windows only.
+  -->
+  <PropertyGroup>
+    <InstallKitEngine Condition="'$(InstallKitEngine)' == ''">WixSharp</InstallKitEngine>
+  </PropertyGroup>
+  <ItemGroup>
+    <InstallerPayload Include="..\..\src\Treetop\Treetop.csproj"
+                      PublishProperties="RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=true" />
+  </ItemGroup>
+</Project>

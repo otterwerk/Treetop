@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Threading;
+using Avalonia.Controls.Primitives;
+using OtterKit;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -19,12 +21,13 @@ internal sealed partial class MainWindow : Window
     private readonly ScrollViewer _scroll;
     private readonly Image _otter = Picture("buildegard-stand", 150);
     private Page _shown;
+    private readonly Updates? _updates;
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
     private Build? _deleting;
 
-    public MainWindow(Workbench bench, IAccess access)
+    public MainWindow(Workbench bench, IAccess access, Updates? updates = null)
     {
-        (_bench, _access) = (bench, access);
+        (_bench, _access, _updates) = (bench, access, updates);
         Title = "Treetop";
         (Width, Height, MinWidth, MinHeight) = (1040, 700, 860, 560);
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
@@ -33,7 +36,14 @@ internal sealed partial class MainWindow : Window
         var side = new DockPanel { Width = 190, Margin = new(10, 12) };
         DockPanel.SetDock(_nav, Dock.Top);
         _otter.VerticalAlignment = VerticalAlignment.Bottom;
-        side.Children.AddRange([_nav, _otter]);
+        side.Children.Add(_nav);
+        if (updates is not null)
+        {
+            var news = new UpdateLine(updates, Kit(), PlacementMode.RightEdgeAlignedBottom, stretch: true) { Margin = new(0, 0, 0, 8) };
+            DockPanel.SetDock(news, Dock.Bottom);
+            side.Children.Add(news);
+        }
+        side.Children.Add(_otter);
         var nav = new Border { Child = side }.Paint(Border.BackgroundProperty, "Nav");
 
         _scroll = new ScrollViewer { Content = _page, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
@@ -42,7 +52,10 @@ internal sealed partial class MainWindow : Window
         var brand = Row(9, Picture("treetop-mark", 22), Heading("Treetop", 14));
         brand.Margin = new(14, 0);
         brand.VerticalAlignment = VerticalAlignment.Center;
-        var (bar, inside) = TitleBar.Add(this, body, brand);
+        var whole = new Panel { Children = { body } };
+        if (updates is not null)
+            whole.Children.Add(new WhatsNewView(updates, Kit()));
+        var (bar, inside) = TitleBar.Add(this, whole, brand);
         bar.Paint(Border.BackgroundProperty, "Bg");
         inside.Paint(Panel.BackgroundProperty, "Page");
 

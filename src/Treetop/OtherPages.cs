@@ -102,13 +102,13 @@ internal sealed partial class MainWindow
         return page;
     }
 
-    private static UpdateLook Kit() => new("Treetop", Texts.T,
+    private UpdateLook Kit() => new("Treetop", Texts.T,
         () =>
         {
-            IBrush Get(string key) => Application.Current!.TryGetResource(key, Application.Current.ActualThemeVariant, out var value) ? (IBrush)value! : Brushes.Gray;
+            IBrush Get(string key) => Application.Current!.TryGetResource(key, ActualThemeVariant, out var value) ? (IBrush)value! : Brushes.Gray;
             return new(Get("Bg"), Get("Ink"), Get("Dim"), Get("Line"), Get("Soft"), Get("Go"), Get("GoOver"), Brushes.White, Get("Accent"), Get("Sel"), Get("Soft"), Get("Ink"));
         },
-        () => "", () => null);
+        () => Texts.T("Your setup and your versions stay where they are.", "Deine Einrichtung und deine Versionen bleiben, wo sie sind."), () => null);
 
     private static Control Left(Control control)
     {
