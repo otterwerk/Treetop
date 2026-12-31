@@ -1,8 +1,25 @@
-# Treetop
+<h1 align="right">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/treetop-dark.svg">
+    <img alt="Treetop. Buildegard, an otter in a gardener's hat, looks after a small wood" src="docs/images/treetop-light.svg" width="100%">
+  </picture>
+  <br>
+  <a href="https://github.com/otterwerk"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/otterwerk-line-dark.svg">
+    <img alt="An Otterwerk app. Made by otters, with love." src="docs/brand/otterwerk-line-light.svg" height="42">
+  </picture></a>
+</h1>
 
-Stay on top of your ever branching product versions.
+Stay on top of your ever branching product versions. Treetop fetches your builds from Azure DevOps and starts the version
+you choose, for Windows.
 
-Treetop fetches your builds from Azure DevOps and starts the version you choose. It is an [Otterwerk](https://github.com/otterwerk) app for Windows.
+**Buildegard** is the otter who tends the tree. She waters while a build downloads, climbs her ladder while programs start
+and rakes when all is quiet.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/versions-dark.png">
+  <img alt="The versions on your PC, grouped by release line, each with a Start button" src="docs/images/versions-light.png">
+</picture>
 
 **This is new and not yet tried on a real product.**
 
