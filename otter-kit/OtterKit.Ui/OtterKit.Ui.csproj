@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>What the helper apps share in their Avalonia windows.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OtterKit\OtterKit.csproj" />
+    <PackageReference Include="Avalonia" />
+    <EmbeddedResource Include="Otters\*.png" LogicalName="otter.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

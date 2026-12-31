@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Treetop</RootNamespace>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\treetop.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- dotnet publish -r win-x64: one exe that needs nothing else installed. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Treetop.Core\Treetop.Core.csproj" />
+    <ProjectReference Include="..\..\otter-kit\OtterKit.Ui\OtterKit.Ui.csproj" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\*.ico" />
+    <Using Include="Treetop.Core" />
+    <Using Include="OtterKit.Ui" />
+    <InternalsVisibleTo Include="Treetop.Tests" />
+  </ItemGroup>
+</Project>

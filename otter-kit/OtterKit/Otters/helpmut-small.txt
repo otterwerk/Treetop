@@ -1,0 +1,366 @@
+size 40 18
+brim 8 8 18
+color o #16333c
+color f #c99c5c
+color s #a67b3f
+color l #f4e5c6
+color m #fdf6e6
+color p #f0a088
+color n #16333c
+color i #7c8f96
+color e #16333c
+color k #ffffff
+color r #d9667a
+color c #f0603f
+color d #c44428
+color y #f6b52e
+color b #5e3c2a
+color w #4c666d
+color q #d3efea
+color u #3f9c98
+color v #5b8a78
+color A #f59e0b
+color B #b45309
+color Y #ffd93b
+color U #e0a90f
+color R #d8402f
+color W #ffffff
+color J #ffa62b
+color G #6f86c9
+color H #dfe5f7
+color S #f3d48a
+color T #cfa653
+color 1 #4f7c86
+color 2 #406b75
+color 3 #4f7c86
+color 4 #406b75
+color 5 #fdf6e6
+color 6 #fdf6e6
+color 7 #b5473a
+color 8 #8a3228
+pose sit 40
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offfekffffffekfffo
+........offffeeffffffeeffffo
+........offffeeffffffeeffffo
+........offffffffffffffffffo
+........ofllllllnnnnllllllfo
+......wwwllllllmmnnmmllllllwww
+........olppllmmmmmmmmllpplo
+......wwwlllllmmommommlllllwww
+.........olllllmmoommlllllo
+..........ollllllllllllllo
+...........olllllllllllloo
+..........ocoooolllloooocco
+.........ocyycccoooocccyyco
+.........occcyyyyccyyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........o11ooooollllooooo11o..ossso
+.........ooo77ollllllo77oooooosssso
+.........o77777ollllo77777ossssssso
+.........o777777ollo777777osssssso
+.........o778877ollo777887ossssso
+.........o77777ollllo77777osssso
+..........oo77oooooooo77ooooooo
+............oo........oo
+pose blink 40
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offffffffffffffffo
+........offfeffeffffeffefffo
+........offffeeffffffeeffffo
+........offffffffffffffffffo
+........ofllllllnnnnllllllfo
+......wwwllllllmmnnmmllllllwww
+........olppllmmmmmmmmllpplo
+......wwwlllllmmommommlllllwww
+.........olllllmmoommlllllo
+..........ollllllllllllllo
+...........olllllllllllloo
+..........ocoooolllloooocco
+.........ocyycccoooocccyyco
+.........occcyyyyccyyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........o11ooooollllooooo11o..ossso
+.........ooo77ollllllo77oooooosssso
+.........o77777ollllo77777ossssssso
+.........o777777ollo777777osssssso
+.........o778877ollo777887ossssso
+.........o77777ollllo77777osssso
+..........oo77oooooooo77ooooooo
+............oo........oo
+pose happy 40
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offffffffffffffffo
+........offffeeffffffeeffffo
+........offfeffeffffeffefffo
+........offffffffffffffffffo
+........ofllllllnnnnllllllfo
+......wwwllllllmmnnmmllllllwww
+........olppllmmmmmmmmllpplo
+......wwwlllllmmoooommlllllwww
+.........olllllmmrrmmlllllo
+..........olllllloollllllo
+...........olllllllllllloo
+..........ocoooolllloooocco
+.........ocyycccoooocccyyco
+.........occcyyyyccyyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........o11ooooollllooooo11o..ossso
+.........ooo77ollllllo77oooooosssso
+.........o77777ollllo77777ossssssso
+.........o777777ollo777777osssssso
+.........o778877ollo777887ossssso
+.........o77777ollllo77777osssso
+..........oo77oooooooo77ooooooo
+............oo........oo
+pose laugh 40
+.
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offffffffffffffffo
+........offffeeffffffeeffffo
+........offfeffeffffeffefffo
+........offffffffffffffffffo
+........ofllllllnnnnllllllfo
+......wwwllllllmmnnmmllllllwww
+........olppllmmmmmmmmllpplo
+......wwwlllllmmoooommlllllwww
+.........olllllmmrrmmlllllo
+..........olllllloollllllo
+..........oolllllllllllloco
+.........ocyoooollllooooyco
+.........occcyyyooooyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........o11ooooollllooooo11o..ossso
+.........ooo77ollllllo77oooooosssso
+.........o77777ollllo77777ossssssso
+.........o777777ollo777777osssssso
+.........o778877ollo777887ossssso
+.........o77777ollllo77777osssso
+..........oo77oooooooo77ooooooo
+............oo........oo
+pose breath 40
+.
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offfekffffffekfffo
+........offffeeffffffeeffffo
+........offffeeffffffeeffffo
+........offffffffffffffffffo
+........ofllllllnnnnllllllfo
+......wwwllllllmmnnmmllllllwww
+........olppllmmmmmmmmllpplo
+......wwwlllllmmommommlllllwww
+.........olllllmmoommlllllo
+..........ollllllllllllllo
+..........oolllllllllllloco
+.........ocyoooollllooooyco
+.........occcyyyooooyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........o11ooooollllooooo11o..ossso
+.........ooo77ollllllo77oooooosssso
+.........o77777ollllo77777ossssssso
+.........o777777ollo777777osssssso
+.........o778877ollo777887ossssso
+.........o77777ollllo77777osssso
+..........oo77oooooooo77ooooooo
+............oo........oo
+pose wave 40
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offffffffffffffffo
+........offffeeffffffeeffffo
+........offfeffeffffeffefffo
+........offffffffffffffffffo
+........ofllllllnnnnllllllfo
+......wwwllllllmmnnmmllllllwww
+........olppllmmmmmmmmllpplo
+......wwwlllllmmommommlllllwwwoo
+.........olllllmmoommlllllo.offfo
+..........ollllllllllllllo..offffo
+...........olllllllllllloo..offfo
+..........ocoooollllooooccoo1fffo
+.........ocyycccoooocccyycoo1111o
+.........occcyyyyccyyyycccoo1111o
+.........oocccccyyyycccccoo1111o
+........o11ooccccccccccoo111111o.oo
+........o111ooooccccooo1111111o.osso
+........o111o11looool1o111111o..osso
+........o1111ooolllll11o11ooo..ossso
+........o1111fffollll111oo1o...ossso
+........oo11ffffollll111111o...ossso
+........o1o11fffollll111111o...ossso
+........o11ooooolllll1oo111o..ossso
+.........ooo77ollllllo77oooooosssso
+.........o77777ollllo77777ossssssso
+.........o777777ollo777777osssssso
+.........o778877ollo777887ossssso
+.........o77777ollllo77777osssso
+..........oo77oooooooo77ooooooo
+............oo........oo
+pose walk0 40
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offfffekffffffekfo
+........offffffeeffffffeeffo
+........offffffeeffffffeeffo
+........offffffffffffffffffo
+........offfllllllnnnnlllllo
+......wwwffllllllmmnnmmllllwww
+........offlppllmmmmmmmmllpp
+......wwwfllllllmmommommlllwww
+.........olllllllmmoommlllo
+..........ollllllllllllllo
+...........olllllllllllloo
+..........ocoooofllloooocco
+.........ocyycccoooocccyyco
+.........occcyyyyccyyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........o11ooooollllooooo7oo..ossso
+.........ooo77ollllo777777oooosssso
+.........o77777olllo777887ossssssso
+.........o777777olllo77777osssssso
+.........o778877ollllo77oosssssso
+.........o77777ollllfooossssssso
+..........oo77ooooooo..oooooooo
+............oo
+pose walk1 40
+.
+.
+...............o..o.o
+...............oooooo
+.........ooo.ooffffffoo.ooo
+........offooffffffffffooffo
+.......offoffffffffffffffoffo
+........ofoffffffffffffffofo
+.........offffffffffffffffo
+.........offfffekffffffekfo
+........offffffeeffffffeeffo
+........offffffeeffffffeeffo
+........offffffffffffffffffo
+........offfllllllnnnnlllllo
+......wwwffllllllmmnnmmllllwww
+........offlppllmmmmmmmmllpp
+......wwwfllllllmmommommlllwww
+.........olllllllmmoommlllo
+..........ollllllllllllllo
+..........oolllllllllllloco
+.........ocyooooflllooooyco
+.........occcyyyooooyyyoooo
+.........oocccccyyyyccoccco
+........o11oocccccccccocccoo.....oo
+........o111ooooccccooocccco....osso
+........o111o11looool11occco....osso
+........o1111ooollllooooccco...ossso
+........o1111fffollofffoccco...ossso
+........oo11ffffolloffffoooo...ossso
+........o1o11fffollofff11o1o...ossso
+........oo7ooooollllooooo11o..ossso
+.........o777777ollllo77oooooosssso
+.........o778877olllo77777ossssssso
+.........o77777olllo777777osssssso
+..........oo77ollllo777887ossssso
+............ooofllllo77777osssso
+...............ooooooo77ooooooo
+......................oo
+hat rain 28
+............ooo
+.........oooYYYoooo
+........oYYYYYYYYYYo
+.......oYYYYYYYYYYYYo
+......oYYYYYYYYYYYYYYo
+.....oYYYYYYYYYYYYYYYYo
+.....oYYYYYYYYYYYYYYYYo
+....oYYYYYYYYYYYYYYYYYYo
+...oooooooooooooooooooooo
+..oUUUUUUUUUUUUUUUUUUUUUUo
+.oUUUUUUUUUUUUUUUUUUUUUUUUo
+.oUUUUUUUUUUUUUUUUUUUUUUUUo
+..oooooooooooooooooooooooo

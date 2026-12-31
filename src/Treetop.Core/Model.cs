@@ -1,0 +1,40 @@
+namespace Treetop.Core;
+
+public enum State { NotHere, Downloading, Ready }
+
+/// <summary>One build of the product. <see cref="Line"/> is the release line it belongs to.</summary>
+public sealed class Build
+{
+    public required string Line { get; init; }
+    public required string Name { get; init; }
+    public State State { get; set; } = State.Ready;
+    public int Percent { get; set; }
+}
+
+/// <summary>Which pipeline runs are downloaded on their own, and into which folder.</summary>
+public sealed class Rule
+{
+    public string Folder { get; set; } = "";
+    public string Pipeline { get; set; } = "";
+    public string Branch { get; set; } = "";
+    public string Tag { get; set; } = "";
+    public string Artifact { get; set; } = "";
+    public int Keep { get; set; } = 3;
+    public bool Download { get; set; } = true;
+}
+
+public enum Shows { CommandLine, Window }
+
+public enum Wait { None, Seconds, Port }
+
+/// <summary>One program of the product. The steps start from top to bottom and stop from bottom to top.</summary>
+public sealed class Step
+{
+    public string Name { get; set; } = "";
+    public string Program { get; set; } = "";
+    public Shows Shows { get; set; }
+    public Wait Wait { get; set; }
+    /// <summary>The seconds or the port, depending on <see cref="Wait"/>.</summary>
+    public int WaitFor { get; set; }
+    public bool AsAdmin { get; set; }
+}
