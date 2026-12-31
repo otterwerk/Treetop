@@ -11,7 +11,7 @@ using static Treetop.Look;
 
 namespace Treetop;
 
-internal enum Page { Versions, Rules, Steps, Setup }
+internal enum Page { Versions, Rules, Changes, Steps, Setup }
 
 internal sealed partial class MainWindow : Window
 {
@@ -93,6 +93,7 @@ internal sealed partial class MainWindow : Window
         {
             (Page.Versions, Texts.T("Versions", "Versionen")),
             (Page.Rules, Texts.T("Auto download", "Automatisch laden")),
+            (Page.Changes, Texts.T("Before start", "Vor dem Start")),
             (Page.Steps, Texts.T("Start order", "Startreihenfolge")),
             (Page.Setup, Texts.T("Settings", "Einstellungen")),
         })
@@ -116,6 +117,7 @@ internal sealed partial class MainWindow : Window
         {
             Page.Versions => Versions(),
             Page.Rules => Rules(),
+            Page.Changes => ChangesPage(),
             Page.Steps => Steps(),
             _ => Setup(),
         };

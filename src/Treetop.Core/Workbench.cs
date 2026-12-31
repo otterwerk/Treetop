@@ -90,6 +90,14 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         {
             // Again at every start, so a change to your files counts right away.
             Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
+            if (Setup.FixedFolder.Trim() is { Length: > 0 } fixedFolder)
+            {
+                // From here on the build is used through the fixed folder, also in {build}.
+                var link = Path.GetFullPath(Environment.ExpandEnvironmentVariables(fixedFolder), Setup.Folder);
+                Folders.Link(link, Path.GetFullPath(folder));
+                folder = link;
+            }
+            await MakeChanges(build, folder, _starting.Token);
             foreach (var step in steps)
             {
                 Setup.Programs.Add(processes.Start(step, ProgramOf(folder, step)));
@@ -100,7 +108,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         catch (OperationCanceledException)
         {
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Problem = e.Message;
         }
@@ -110,6 +118,31 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             Forget();
             Changed?.Invoke();
         }
+    }
+
+    private async Task MakeChanges(Build build, string folder, CancellationToken stop)
+    {
+        var admin = new List<Change>();
+        foreach (var change in Changes.For(Setup.Changes, folder, build.Line, build.Name))
+        {
+            stop.ThrowIfCancellationRequested();
+            if (change.Kind == ChangeKind.Script)
+            {
+                await Changes.Run(change.Target, folder, build.Line, build.Name, stop);
+                continue;
+            }
+            try
+            {
+                Changes.Apply(change);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // ProgramData and HKLM often need an administrator. They are done together, with one question.
+                admin.Add(change);
+            }
+        }
+        if (admin.Count > 0)
+            await processes.ApplyAsAdmin(admin);
     }
 
     private static string ProgramOf(string folder, Step step) =>
@@ -263,6 +296,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
                 await Folders.Make(FolderOf(build), async folder =>
                 {
                     await source.Fetch(build.Run, rule, folder, percent, stop.Token);
+                    await Task.Run(() => Folders.Unwrap(folder), stop.Token);
                     Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
                 });
                 done = true;
@@ -336,8 +370,16 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     {
         Setup.Rules = file.Rules;
         Setup.Steps = file.Steps;
+        // Changes from somebody else stay off until you have looked at them.
+        foreach (var change in file.Changes)
+            change.On = false;
+        Setup.Changes = file.Changes;
         Changed?.Invoke();
     }
+
+    public void Add(Change change) { Setup.Changes.Add(change); Changed?.Invoke(); }
+
+    public void Remove(Change change) { Setup.Changes.Remove(change); Changed?.Invoke(); }
 
     public void MoveUp(Step step)
     {

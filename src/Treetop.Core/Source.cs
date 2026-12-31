@@ -68,6 +68,66 @@ public static class Folders
         }
     }
 
+    /// <summary>
+    /// Builds often come as zips in zips. They are unpacked in place, and folders that only wrap everything else
+    /// are taken away.
+    /// </summary>
+    public static void Unwrap(string folder)
+    {
+        // Only zips at the top or in such a wrapping folder: deeper ones belong to the product.
+        for (var level = 0; level < 4; level++)
+        {
+            var files = Directory.GetFiles(folder).Where(f => Path.GetFileName(f) != Mark).ToList();
+            var folders = Directory.GetDirectories(folder);
+            if (files.Count == 0 && folders.Length == 1)
+            {
+                var inner = folder + ".inner";
+                Directory.Move(folders[0], inner);
+                foreach (var entry in Directory.GetFileSystemEntries(inner))
+                    Directory.Move(entry, Path.Combine(folder, Path.GetFileName(entry)));
+                Directory.Delete(inner);
+            }
+            else if (files.Count > 0 && files.All(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (var zip in files)
+                {
+                    // Several zips each keep a folder of their own name.
+                    var into = files.Count == 1 && folders.Length == 0 ? folder : Path.Combine(folder, Path.GetFileNameWithoutExtension(zip));
+                    System.IO.Compression.ZipFile.ExtractToDirectory(zip, into, overwriteFiles: true);
+                    File.Delete(zip);
+                }
+            }
+            else
+                return;
+        }
+    }
+
+    /// <summary>
+    /// Makes <paramref name="link"/> lead to <paramref name="target"/>. On Windows it is a junction, which needs no
+    /// administrator. A real folder is never touched.
+    /// </summary>
+    public static void Link(string link, string target)
+    {
+        var at = new DirectoryInfo(link);
+        if (at.LinkTarget is null && (at.Exists || File.Exists(link)))
+            throw new IOException(Texts.T($"{link} is a real folder. Move it away or choose another fixed folder.", $"{link} ist ein echter Ordner. Verschiebe ihn oder wähle einen anderen festen Ordner."));
+        if (at.LinkTarget is not null)
+            Directory.Delete(link); // only the link, not what it leads to
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        var info = new System.Diagnostics.ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
+        // Quotes keep cmd from reading anything in a path as a command. A path cannot contain a quote.
+        info.Arguments = $"/d /s /c \"mklink /J \"{link}\" \"{target}\"\"";
+        using var process = System.Diagnostics.Process.Start(info)!;
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+            throw new IOException(Texts.T($"The link {link} couldn't be made. It needs a folder you may write to.", $"Die Verknüpfung {link} ließ sich nicht anlegen. Sie braucht einen Ordner, in den du schreiben darfst."));
+    }
+
     public static void Remove(string folder, bool evenUnmarked = false)
     {
         if (Directory.Exists(folder) && (evenUnmarked || IsOurs(folder)))

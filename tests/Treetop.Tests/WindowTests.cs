@@ -111,7 +111,11 @@ public sealed class WindowTests
     [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
     {
-        foreach (var page in new[] { "Rules", "Steps", "Setup" })
+        Click(w, "NavChanges");
+        foreach (var kind in Enum.GetValues<ChangeKind>())
+            Click(w, "Add" + kind);
+        Assert.Equal(4, bench.Setup.Changes.Count);
+        foreach (var page in new[] { "Rules", "Changes", "Steps", "Setup" })
         {
             Click(w, "Nav" + page);
             Shot(w, page.ToLowerInvariant());

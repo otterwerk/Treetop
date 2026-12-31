@@ -69,12 +69,23 @@ internal sealed partial class MainWindow
             Azure(),
             Card(Column(10,
                 Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", setup.Folder, v => setup.Folder = v, 420)),
+                FixedFolder(),
                 Field(Texts.T("Language", "Sprache"), language),
                 Field(Texts.T("Appearance", "Aussehen"), theme),
                 AtSignIn())),
             Sharing(),
             NewVersions(),
             new MadeByOtters(Kit()));
+    }
+
+    private StackPanel FixedFolder()
+    {
+        var box = Input("FixedFolder", _bench.Setup.FixedFolder, v => _bench.Setup.FixedFolder = v, 420);
+        box.PlaceholderText = @"C:\Product";
+        return Column(3,
+            Field(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)"), box),
+            Label(Texts.T("A link that leads to whichever version you started. Programs start from there.",
+                "Eine Verknüpfung zur gerade gestarteten Version. Die Programme starten von dort."), 13, color: "Dim"));
     }
 
     private static Control AtSignIn()
@@ -124,18 +135,18 @@ internal sealed partial class MainWindow
     private Border Sharing()
     {
         var card = Column(10, Heading(Texts.T("Setup file", "Einrichtungsdatei"), 15),
-            Label(Texts.T("Your download rules and start order, for colleagues. No folders and no token are in it.",
-                "Deine Laderegeln und Startreihenfolge, für Kollegen. Ordner und Token stehen nicht darin."), 14, color: "Dim"));
+            Label(Texts.T("Your download rules, start order and changes, for colleagues. No token, and values only where you said so.",
+                "Deine Laderegeln, Startreihenfolge und Änderungen, für Kollegen. Ohne Token, und Werte nur, wo du es erlaubt hast."), 14, color: "Dim"));
         if (_shared is { } said)
             card.Children.Add(Label(said, 14));
         if (_picked is { } file)
             card.Children.Add(Row(8,
-                Label(Texts.T($"Replace yours with {file.Rules.Count} rules and {file.Steps.Count} programs?", $"Deine durch {file.Rules.Count} Regeln und {file.Steps.Count} Programme ersetzen?"), 14, color: "Warn"),
+                Label(Texts.T($"Replace yours with {file.Rules.Count} rules, {file.Steps.Count} programs and {file.Changes.Count} changes?", $"Deine durch {file.Rules.Count} Regeln, {file.Steps.Count} Programme und {file.Changes.Count} Änderungen ersetzen?"), 14, color: "Warn"),
                 Button("Replace", Texts.T("Replace", "Ersetzen"), () =>
                 {
                     _picked = null;
                     _bench.Take(file);
-                    Tell(Texts.T("Taken over. Have a look at the start order before you start.", "Übernommen. Schau dir die Startreihenfolge an, bevor du startest."));
+                    Tell(Texts.T("Taken over. Look at the start order, and switch on the changes you want under Before start.", "Übernommen. Schau dir die Startreihenfolge an und schalte unter Vor dem Start die Änderungen ein, die du willst."));
                 }),
                 Button("Keep", Texts.T("Keep mine", "Meine behalten"), () => { _picked = null; Draw(); })));
         card.Children.Add(Row(8,
