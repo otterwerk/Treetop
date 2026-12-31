@@ -172,21 +172,6 @@ public static class Changes
         }
     }
 
-    /// <summary>The changes on a command line, so nothing lies in a file that could be swapped before an administrator reads it.</summary>
-    public static string Pack(IReadOnlyList<Change> changes) => Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(changes));
-
-    /// <summary>What the second start of Treetop does as administrator. Returns the number that failed.</summary>
-    public static int ApplyPacked(string packed)
-    {
-        var failed = 0;
-        foreach (var change in JsonSerializer.Deserialize<List<Change>>(Convert.FromBase64String(packed)) ?? [])
-        {
-            try { Apply(change); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { failed++; }
-        }
-        return failed;
-    }
-
     /// <summary>Runs a script in a window of its own and waits for it.</summary>
     public static async Task Run(string script, string folder, string line, string version, CancellationToken stop)
     {

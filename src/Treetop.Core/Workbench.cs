@@ -300,7 +300,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
                 {
                     await processes.Stop(program, hard);
                 }
-                catch (System.ComponentModel.Win32Exception e)
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
                 {
                     // Such as a "no" to the question of Windows.
                     Problem = $"{program.Step}: {e.Message}";

@@ -30,6 +30,7 @@ and rakes when all is quiet.
 - Can keep a fixed folder, such as `C:\Product`, linked to the running version.
 - Lets a release line differ: change, add or switch off single steps and changes, start in its own order, and keep the rest from the default.
 - Starts your programs in the right order and stops them again, with Ctrl+C for command lines.
+- Asks for administrator rights once while it runs, for the programs and changes that need them.
 - Unpacks zips in zips, and before each start sets values in JSON files, replaces text in files such as those in ProgramData, sets registry values, copies your own files over the build or runs your script.
 - Shares its rules and start order with colleagues in a setup file.
 
