@@ -67,6 +67,8 @@ internal sealed class FakeProcesses : IProcesses
     }
 
     public Task<bool> PortOpen(int port) => Task.FromResult(true);
+    public List<Change> AsAdmin { get; } = [];
+    public Task ApplyAsAdmin(IReadOnlyList<Change> changes) { AsAdmin.AddRange(changes); return Task.CompletedTask; }
 }
 
 internal static class Samples

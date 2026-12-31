@@ -11,7 +11,7 @@ Treetop fetches your builds from Azure DevOps and starts the version you choose.
 - Downloads new pipeline runs on its own, filtered by pipeline, branch and run tag.
 - Lists the versions on your PC, grouped by release line, and starts or switches with one click.
 - Starts your programs in the right order and stops them again, with Ctrl+C for command lines.
-- Copies your own files over a build, such as a config with your database.
+- Unpacks zips in zips, and before each start sets values in JSON files, replaces text in files such as those in ProgramData, sets registry values, copies your own files over the build or runs your script.
 - Shares its rules and start order with colleagues in a setup file.
 
 ## Set it up

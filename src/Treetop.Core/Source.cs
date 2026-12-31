@@ -68,6 +68,40 @@ public static class Folders
         }
     }
 
+    /// <summary>
+    /// Builds often come as zips in zips. They are unpacked in place, and folders that only wrap everything else
+    /// are taken away.
+    /// </summary>
+    public static void Unwrap(string folder)
+    {
+        // Only zips at the top or in such a wrapping folder: deeper ones belong to the product.
+        for (var level = 0; level < 4; level++)
+        {
+            var files = Directory.GetFiles(folder).Where(f => Path.GetFileName(f) != Mark).ToList();
+            var folders = Directory.GetDirectories(folder);
+            if (files.Count == 0 && folders.Length == 1)
+            {
+                var inner = folder + ".inner";
+                Directory.Move(folders[0], inner);
+                foreach (var entry in Directory.GetFileSystemEntries(inner))
+                    Directory.Move(entry, Path.Combine(folder, Path.GetFileName(entry)));
+                Directory.Delete(inner);
+            }
+            else if (files.Count > 0 && files.All(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (var zip in files)
+                {
+                    // Several zips each keep a folder of their own name.
+                    var into = files.Count == 1 && folders.Length == 0 ? folder : Path.Combine(folder, Path.GetFileNameWithoutExtension(zip));
+                    System.IO.Compression.ZipFile.ExtractToDirectory(zip, into, overwriteFiles: true);
+                    File.Delete(zip);
+                }
+            }
+            else
+                return;
+        }
+    }
+
     public static void Remove(string folder, bool evenUnmarked = false)
     {
         if (Directory.Exists(folder) && (evenUnmarked || IsOurs(folder)))

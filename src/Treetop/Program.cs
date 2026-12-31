@@ -21,6 +21,8 @@ internal static class Program
     {
         if (Processes.Helper(args))
             return 0;
+        if (args is ["--apply", var changes])
+            return Changes.ApplyPacked(changes);
         // Started by the installer: on its own, because the installer waits for this process to end.
         if (args.Contains("--installed"))
         {

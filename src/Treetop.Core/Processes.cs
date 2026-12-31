@@ -23,6 +23,8 @@ public interface IProcesses
     /// <summary>Asks it to end: Ctrl+C in a command line, closing a window. <paramref name="hard"/> just ends it.</summary>
     Task Stop(Started program, bool hard);
     Task<bool> PortOpen(int port);
+    /// <summary>Makes the changes as administrator. Windows asks first.</summary>
+    Task ApplyAsAdmin(IReadOnlyList<Change> changes);
 }
 
 /// <param name="helper">Treetop's own exe. It is started once more for what needs a process of its own.</param>
@@ -71,6 +73,15 @@ public sealed partial class Processes(string helper) : IProcesses
         using var started = System.Diagnostics.Process.Start(info);
         if (started is not null)
             await started.WaitForExitAsync();
+    }
+
+    public async Task ApplyAsAdmin(IReadOnlyList<Change> changes)
+    {
+        var info = new ProcessStartInfo(helper, "--apply " + Changes.Pack(changes)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        using var process = System.Diagnostics.Process.Start(info) ?? throw new IOException("Treetop didn't start.");
+        await process.WaitForExitAsync();
+        if (process.ExitCode != 0)
+            throw new IOException(Texts.T("Some changes failed, also as administrator.", "Einige Änderungen sind auch als Administrator fehlgeschlagen."));
     }
 
     public async Task<bool> PortOpen(int port)

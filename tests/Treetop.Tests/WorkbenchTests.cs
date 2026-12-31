@@ -176,6 +176,86 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
+    public async Task Changes_are_made_before_the_programs_start()
+    {
+        await _bench.Check();
+        var folder = _bench.FolderOf(Build("4.2.7"));
+        var settings = Path.Combine(folder, "Server", "appsettings.json");
+        File.WriteAllText(settings, "{ // comment\n \"Port\": 80, \"ConnectionStrings\": { \"Default\": \"old\" } }");
+        var global = Path.Combine(_bench.Setup.Folder, "global.config");
+        File.WriteAllText(global, "<path>X</path>");
+        _bench.Setup.Changes.AddRange(
+        [
+            new() { Target = @"Server\appsettings.json", Key = "ConnectionStrings:Default", Value = "db_{line}" },
+            new() { Target = @"Server\appsettings.json", Key = "Port", Value = "8080" },
+            new() { Kind = ChangeKind.Text, Target = global, Key = "X", Value = "{build}" },
+            new() { Kind = ChangeKind.Text, Target = global, Key = "path", Value = "never", Line = "main" },
+        ]);
+        await _bench.Start(Build("4.2.7"));
+        Assert.Null(_bench.Problem);
+        var json = File.ReadAllText(settings);
+        Assert.Contains("\"db_4.2\"", json);
+        Assert.Contains("\"Port\": 8080", json);
+        Assert.Equal($"<path>{folder}</path>", File.ReadAllText(global));
+        Assert.Equal("<path>X</path>", File.ReadAllText(global + ".before-treetop"));
+    }
+
+    [Fact]
+    public async Task A_change_that_fails_keeps_the_programs_from_starting()
+    {
+        await _bench.Check();
+        _bench.Setup.Changes.Add(new() { Target = "missing.json", Key = "A", Value = "B" });
+        await _bench.Start(Build("4.2.7"));
+        Assert.Null(_bench.Running);
+        Assert.Empty(_processes.Log);
+        Assert.Contains("missing.json", _bench.Problem);
+    }
+
+    [Fact]
+    public void Zips_in_zips_are_unpacked_and_wrapping_folders_taken_away()
+    {
+        var work = Directory.CreateTempSubdirectory("treetop-nest-").FullName;
+        var inner = Path.Combine(work, "inner");
+        Directory.CreateDirectory(Path.Combine(inner, "Product", "Server"));
+        File.WriteAllText(Path.Combine(inner, "Product", "Server", "Server.exe"), "x");
+        Directory.CreateDirectory(Path.Combine(inner, "Product", "Client"));
+        var build = Path.Combine(work, "build");
+        Directory.CreateDirectory(Path.Combine(build, "wrap"));
+        ZipFile.CreateFromDirectory(inner, Path.Combine(build, "wrap", "all.zip"));
+        Folders.Unwrap(build);
+        Assert.True(File.Exists(Path.Combine(build, "Server", "Server.exe")));
+        Assert.True(Directory.Exists(Path.Combine(build, "Client")));
+    }
+
+    [Fact]
+    public void A_setup_file_leaves_values_out_and_brings_changes_switched_off()
+    {
+        _bench.Setup.Changes.AddRange(
+        [
+            new() { Target = "a.json", Key = "Password", Value = "secret" },
+            new() { Target = "a.json", Key = "Port", Value = "shared", ShareValue = true },
+            new() { Kind = ChangeKind.Script, Target = @"C:\me\script.ps1" },
+        ]);
+        var text = SetupFile.Write(_bench.Setup);
+        Assert.DoesNotContain("secret", text);
+        Assert.DoesNotContain("script.ps1", text);
+        _bench.Take(SetupFile.Read(text)!);
+        Assert.Equal(["", "shared"], _bench.Setup.Changes.Select(c => c.Value));
+        Assert.All(_bench.Setup.Changes, c => Assert.False(c.On));
+    }
+
+    [Theory]
+    [InlineData("<Path>old</Path>", "<Path>*</Path>", "<Path>new</Path>", "<Path>new</Path>")]
+    [InlineData("a=1\nb=2", "a=*", "a=3", "a=3\nb=2")]
+    [InlineData("server=db", "db", "db_test", "server=db_test")]
+    [InlineData("server=db_test", "db", "db_test", "server=db_test")]
+    public void Replacing_a_text_twice_changes_nothing_more(string text, string find, string value, string result)
+    {
+        Assert.Equal(result, Changes.Replace(text, find, value));
+        Assert.Equal(result, Changes.Replace(result, find, value));
+    }
+
+    [Fact]
     public void A_step_moves_up()
     {
         _bench.MoveUp(_bench.Steps[1]);

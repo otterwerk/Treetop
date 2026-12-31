@@ -56,6 +56,7 @@ public sealed class Setup
     public Language Language { get; set; }
     public List<Rule> Rules { get; set; } = [];
     public List<Step> Steps { get; set; } = [];
+    public List<Change> Changes { get; set; } = [];
     public List<Build> Builds { get; set; } = [];
     /// <summary>The build that was started, and its programs.</summary>
     public string RunningLine { get; set; } = "";
