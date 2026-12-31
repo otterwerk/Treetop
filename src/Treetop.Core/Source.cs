@@ -48,6 +48,26 @@ public static class Folders
         }
     }
 
+    /// <summary>
+    /// Your own files, which are copied over a build: first those for all, then those of its release line.
+    /// </summary>
+    public static string MyFiles(string root, string? line = null) => Path.Combine(root, "_my-files", line is null ? "all" : Safe(line) ?? "builds");
+
+    public static void CopyMyFiles(string root, string line, string into)
+    {
+        foreach (var from in new[] { MyFiles(root), MyFiles(root, line) })
+        {
+            if (!Directory.Exists(from))
+                continue;
+            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(into, Path.GetRelativePath(from, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target, overwrite: true);
+            }
+        }
+    }
+
     public static void Remove(string folder, bool evenUnmarked = false)
     {
         if (Directory.Exists(folder) && (evenUnmarked || IsOurs(folder)))

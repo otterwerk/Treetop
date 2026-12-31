@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using static Treetop.Look;
 
@@ -37,8 +38,28 @@ internal sealed partial class MainWindow
             ]);
             page.Children.Add(Card(Column(10, fields, bottom)));
         }
+        var mine = Column(8, Heading(Texts.T("Your own files", "Deine eigenen Dateien"), 15),
+            Label(Texts.T("Files you put here are copied over a build after the download and at every start. \"all\" counts for every version, a folder named like a rule's folder for that release line.",
+                "Dateien, die du hier ablegst, werden nach dem Laden und bei jedem Start über den Build kopiert. „all“ gilt für jede Version, ein Ordner mit dem Ordnernamen einer Regel für diese Release-Linie."), 14, color: "Dim"),
+            Left(Button("MyFiles", Texts.T("Open the folder", "Ordner öffnen"), () => _ = OpenMyFiles())));
         page.Children.Add(Left(Button("AddRule", Texts.T("Add rule", "Regel hinzufügen"), () => { _bench.Add(new Rule()); Draw(); })));
+        page.Children.Add(Card(mine));
         return page;
+    }
+
+    private async Task OpenMyFiles()
+    {
+        try
+        {
+            var root = _bench.Setup.Folder;
+            foreach (var folder in _bench.Rules.Where(r => Folders.Safe(r.Folder) is not null).Select(r => Folders.MyFiles(root, r.Folder)).Append(Folders.MyFiles(root)))
+                Directory.CreateDirectory(folder);
+            await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Path.GetDirectoryName(Folders.MyFiles(root))!));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The folder for the versions is not usable. Settings says which one it is.
+        }
     }
 
     private StackPanel Steps()

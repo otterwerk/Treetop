@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using OtterKit.App;
@@ -68,7 +69,78 @@ internal sealed partial class MainWindow
                 Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", setup.Folder, v => setup.Folder = v, 420)),
                 Field(Texts.T("Language", "Sprache"), language),
                 Field(Texts.T("Appearance", "Aussehen"), theme))),
+            Sharing(),
             new MadeByOtters(Kit()));
+    }
+
+    private static readonly FilePickerFileType SetupType = new("Treetop") { Patterns = ["*.treetop.json", "*.json"] };
+    private string? _shared;
+    /// <summary>A setup file that was picked and waits for a yes.</summary>
+    private SetupFile? _picked;
+
+    private Border Sharing()
+    {
+        var card = Column(10, Heading(Texts.T("Setup file", "Einrichtungsdatei"), 15),
+            Label(Texts.T("Your download rules and start order, for colleagues. No folders and no token are in it.",
+                "Deine Laderegeln und Startreihenfolge, für Kollegen. Ordner und Token stehen nicht darin."), 14, color: "Dim"));
+        if (_shared is { } said)
+            card.Children.Add(Label(said, 14));
+        if (_picked is { } file)
+            card.Children.Add(Row(8,
+                Label(Texts.T($"Replace yours with {file.Rules.Count} rules and {file.Steps.Count} programs?", $"Deine durch {file.Rules.Count} Regeln und {file.Steps.Count} Programme ersetzen?"), 14, color: "Warn"),
+                Button("Replace", Texts.T("Replace", "Ersetzen"), () =>
+                {
+                    _picked = null;
+                    _bench.Take(file);
+                    Tell(Texts.T("Taken over. Have a look at the start order before you start.", "Übernommen. Schau dir die Startreihenfolge an, bevor du startest."));
+                }),
+                Button("Keep", Texts.T("Keep mine", "Meine behalten"), () => { _picked = null; Draw(); })));
+        card.Children.Add(Row(8,
+            Button("Export", Texts.T("Save to a file…", "In Datei speichern…"), () => _ = Export()),
+            Button("Import", Texts.T("Load a file…", "Datei laden…"), () => _ = Import())));
+        return Card(card);
+    }
+
+    private async Task Export()
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new() { SuggestedFileName = "setup.treetop.json", FileTypeChoices = [SetupType] });
+        if (file is null)
+            return;
+        try
+        {
+            await using var stream = await file.OpenWriteAsync();
+            await using var writer = new StreamWriter(stream);
+            await writer.WriteAsync(SetupFile.Write(_bench.Setup));
+            Tell(Texts.T("Saved.", "Gespeichert."));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Tell(e.Message);
+        }
+    }
+
+    private async Task Import()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new() { FileTypeFilter = [SetupType] });
+        if (files.Count == 0)
+            return;
+        try
+        {
+            await using var stream = await files[0].OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            _picked = SetupFile.Read(await reader.ReadToEndAsync());
+            Tell(_picked is null ? Texts.T("That is not a setup file of Treetop.", "Das ist keine Einrichtungsdatei von Treetop.") : null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Tell(e.Message);
+        }
+    }
+
+    private void Tell(string? text)
+    {
+        _shared = text;
+        Draw();
     }
 
     private Border Azure()
