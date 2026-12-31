@@ -64,6 +64,14 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             return;
         var folder = FolderOf(build);
         var steps = Steps.Where(s => s.Program.Trim().Length > 0).ToList();
+        // A setup file may come from somebody else, so only programs inside the build are started.
+        var outside = steps.FirstOrDefault(s => !Path.GetFullPath(ProgramOf(folder, s)).StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        if (outside is not null)
+        {
+            Problem = Texts.T($"{outside.Program} is not inside the version's folder.", $"{outside.Program} liegt nicht im Ordner der Version.");
+            Changed?.Invoke();
+            return;
+        }
         var missing = steps.FirstOrDefault(s => !File.Exists(ProgramOf(folder, s)));
         if (steps.Count == 0 || missing is not null)
         {
@@ -80,6 +88,8 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         Changed?.Invoke();
         try
         {
+            // Again at every start, so a change to your files counts right away.
+            Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
             foreach (var step in steps)
             {
                 Setup.Programs.Add(processes.Start(step, ProgramOf(folder, step)));
@@ -90,7 +100,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         catch (OperationCanceledException)
         {
         }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Problem = e.Message;
         }
@@ -250,7 +260,11 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             await _oneAtATime.WaitAsync(stop.Token);
             try
             {
-                await Folders.Make(FolderOf(build), folder => source.Fetch(build.Run, rule, folder, percent, stop.Token));
+                await Folders.Make(FolderOf(build), async folder =>
+                {
+                    await source.Fetch(build.Run, rule, folder, percent, stop.Token);
+                    Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
+                });
                 done = true;
             }
             finally
@@ -315,6 +329,14 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         var here = Builds.Where(b => b.Line == rule.Folder && b.State == State.Ready).OrderByDescending(b => b.Run).ToList();
         foreach (var old in here.Skip(Math.Max(1, rule.Keep)).Where(b => b != Running))
             Remove(old);
+    }
+
+    /// <summary>Takes rules and start order from a setup file. What you had is replaced.</summary>
+    public void Take(SetupFile file)
+    {
+        Setup.Rules = file.Rules;
+        Setup.Steps = file.Steps;
+        Changed?.Invoke();
     }
 
     public void MoveUp(Step step)

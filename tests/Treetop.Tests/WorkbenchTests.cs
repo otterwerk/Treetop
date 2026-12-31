@@ -137,6 +137,45 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
+    public async Task Your_own_files_are_copied_over_a_build()
+    {
+        var mine = Folders.MyFiles(_bench.Setup.Folder, "4.2");
+        Directory.CreateDirectory(Path.Combine(mine, "Server"));
+        File.WriteAllText(Path.Combine(mine, "Server", "app.config"), "mine");
+        await _bench.Check();
+        var config = Path.Combine(_bench.FolderOf(Build("4.2.7")), "Server", "app.config");
+        Assert.Equal("mine", File.ReadAllText(config));
+        File.WriteAllText(Path.Combine(mine, "Server", "app.config"), "changed");
+        await _bench.Start(Build("4.2.7"));
+        Assert.Equal("changed", File.ReadAllText(config));
+    }
+
+    [Theory]
+    [InlineData(@"..\..\evil.exe")]
+    [InlineData("/bin/sh")]
+    public async Task A_program_outside_the_build_is_not_started(string program)
+    {
+        await _bench.Check();
+        _bench.Steps[0].Program = program;
+        await _bench.Start(Build("4.2.7"));
+        Assert.Null(_bench.Running);
+        Assert.Empty(_processes.Log);
+    }
+
+    [Fact]
+    public void A_setup_file_carries_rules_and_start_order_and_nothing_personal()
+    {
+        _bench.Setup.Organization = "contoso";
+        var text = SetupFile.Write(_bench.Setup);
+        Assert.DoesNotContain("contoso", text);
+        Assert.DoesNotContain("treetop-", text);
+        var file = SetupFile.Read(text)!;
+        Assert.Equal(["Server", "Worker", "Client"], file.Steps.Select(s => s.Name));
+        Assert.Null(SetupFile.Read("{}"));
+        Assert.Null(SetupFile.Read("not json"));
+    }
+
+    [Fact]
     public void A_step_moves_up()
     {
         _bench.MoveUp(_bench.Steps[1]);
