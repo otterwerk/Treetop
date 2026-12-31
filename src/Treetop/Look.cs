@@ -17,18 +17,20 @@ internal static class Look
 
     private static readonly Dictionary<string, (string Light, string Dark)> Palette = new()
     {
-        ["Bg"] = ("#FFFFFF", "#18221C"),
-        ["Page"] = ("#F3F6F1", "#101713"),
+        ["Bg"] = ("#FFFFFF", "#212E26"),
+        ["Button"] = ("#FFFFFF", "#31443A"),
+        ["Input"] = ("#FFFFFF", "#141C17"),
+        ["Page"] = ("#F3F6F1", "#0F1511"),
         ["Ink"] = ("#132A1E", "#E8F0EA"),
-        ["Dim"] = ("#55695D", "#A3B5A9"),
-        ["Line"] = ("#DAE4DA", "#2C3B31"),
-        ["Soft"] = ("#EEF4EB", "#213027"),
-        ["Field"] = ("#809487", "#6F8578"),
+        ["Dim"] = ("#55695D", "#BCCDC1"),
+        ["Line"] = ("#DAE4DA", "#465B4D"),
+        ["Soft"] = ("#EEF4EB", "#2B3B31"),
+        ["Field"] = ("#809487", "#8CA796"),
         ["Accent"] = ("#2F7A4B", "#8FD3A6"),
-        ["Go"] = ("#2F7A4B", "#3C8F5A"),
-        ["GoOver"] = ("#38905A", "#48A469"),
-        ["Sel"] = ("#E8F3E4", "#1F3A29"),
-        ["Nav"] = ("#1F3B2B", "#14261C"),
+        ["Go"] = ("#2F7A4B", "#2F8550"),
+        ["GoOver"] = ("#38905A", "#38905A"),
+        ["Sel"] = ("#E8F3E4", "#28503A"),
+        ["Nav"] = ("#1F3B2B", "#1E3D2B"),
         ["NavInk"] = ("#EAF4E6", "#EAF4E6"),
         ["NavOn"] = ("#C5E3B8", "#C5E3B8"),
         ["Warn"] = ("#A4431F", "#FF9C86"),
@@ -44,10 +46,11 @@ internal static class Look
         // The Fluent theme's own controls in the same colours
         foreach (var (key, name) in new[]
         {
-            ("ButtonBackground", "Bg"), ("ButtonBackgroundPointerOver", "Sel"), ("ButtonBackgroundPressed", "Line"), ("ButtonBackgroundDisabled", "Bg"),
+            ("ButtonBackground", "Button"), ("ButtonBackgroundPointerOver", "Sel"), ("ButtonBackgroundPressed", "Line"), ("ButtonBackgroundDisabled", "Button"),
             ("ButtonBorderBrush", "Line"), ("ButtonBorderBrushPointerOver", "Field"), ("ButtonBorderBrushPressed", "Field"),
             ("ButtonForeground", "Ink"), ("ButtonForegroundPointerOver", "Ink"), ("ButtonForegroundPressed", "Ink"),
-            ("TextControlBackground", "Bg"), ("TextControlBackgroundPointerOver", "Bg"), ("TextControlBackgroundFocused", "Bg"),
+            ("TextControlBackground", "Input"), ("TextControlBackgroundPointerOver", "Input"), ("TextControlBackgroundFocused", "Input"),
+            ("ComboBoxBackground", "Input"),
             ("TextControlBorderBrush", "Field"), ("TextControlBorderBrushFocused", "Go"), ("ComboBoxBorderBrush", "Field"),
             ("TextControlForeground", "Ink"), ("TextControlForegroundPointerOver", "Ink"), ("TextControlForegroundFocused", "Ink"),
         })
