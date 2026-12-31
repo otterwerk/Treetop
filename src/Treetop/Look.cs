@@ -34,6 +34,11 @@ internal static class Look
         ["NavInk"] = ("#EAF4E6", "#EAF4E6"),
         ["NavOn"] = ("#C5E3B8", "#C5E3B8"),
         ["Warn"] = ("#A4431F", "#FF9C86"),
+        // The tree
+        ["Leaf"] = ("#2C6B42", "#234F33"),
+        ["LeafLit"] = ("#3F8A4E", "#2F6B3F"),
+        ["Bark"] = ("#6E4A2E", "#57391F"),
+        ["BarkLit"] = ("#8A5F3C", "#6F4B2E"),
     };
 
     public static IBrush Paint(string color) => new ImmutableSolidColorBrush(Color.Parse(color));
@@ -63,14 +68,8 @@ internal static class Look
         app.Resources["OverlayCornerRadius"] = new CornerRadius(12);
         app.Styles.Add(new Style(x => x.Is<Window>()) { Setters = { new Setter(Window.FontFamilyProperty, Text), new Setter(Window.FontSizeProperty, 15d) } });
         app.Styles.Add(new Style(x => x.OfType<Button>()) { Setters = { new Setter(Layoutable.MinHeightProperty, 34d), new Setter(Avalonia.Controls.Button.PaddingProperty, new Thickness(12, 4)), new Setter(Avalonia.Controls.Button.BorderThicknessProperty, new Thickness(1)) } });
-        TitleColors(app);
-        app.ActualThemeVariantChanged += (_, _) => TitleColors(app);
-    }
-
-    private static void TitleColors(Application app)
-    {
-        var dark = app.ActualThemeVariant == ThemeVariant.Dark;
-        TitleBar.Style(app, Paint(dark ? Palette["Ink"].Dark : Palette["Ink"].Light), Paint("#22808080"), Paint("#18808080"));
+        // The buttons stand on the leaves of the crown, in both themes.
+        TitleBar.Style(app, Paint("#F4F9F1"), Paint("#33FFFFFF"), Paint("#22FFFFFF"));
     }
 
     /// <summary>Binds a brush property to one of the colours above.</summary>

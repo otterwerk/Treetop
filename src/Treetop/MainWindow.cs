@@ -19,7 +19,7 @@ internal sealed partial class MainWindow : Window
     private readonly StackPanel _nav = new() { Spacing = 4 };
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;
-    private readonly Image _otter = Picture("buildegard-stand", 150);
+    private readonly Image _otter = Picture("buildegard-stand", 158);
     private Page _shown;
     private readonly Updates? _updates;
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
@@ -33,9 +33,12 @@ internal sealed partial class MainWindow : Window
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
         this.Paint(BackgroundProperty, "Page");
 
-        var side = new DockPanel { Width = 190, Margin = new(10, 12) };
+        var side = new DockPanel { Width = 190, Margin = new(10, 12, 10, 4) };
         DockPanel.SetDock(_nav, Dock.Top);
         _otter.VerticalAlignment = VerticalAlignment.Bottom;
+        // Left of the trunk, not right in front of it
+        _otter.HorizontalAlignment = HorizontalAlignment.Left;
+        _otter.Margin = new(-6, 0, 0, 0);
         side.Children.Add(_nav);
         if (updates is not null)
         {
@@ -44,20 +47,34 @@ internal sealed partial class MainWindow : Window
             side.Children.Add(news);
         }
         side.Children.Add(_otter);
-        var nav = new Border { Child = side }.Paint(Border.BackgroundProperty, "Nav");
+        var nav = new Border { Child = new Panel { Children = { Tree.Trunk(), side } } }.Paint(Border.BackgroundProperty, "Nav");
 
         _scroll = new ScrollViewer { Content = _page, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         DockPanel.SetDock(nav, Dock.Left);
         var body = new DockPanel { Children = { nav, _scroll } };
-        var brand = Row(9, Picture("treetop-mark", 22), Heading("Treetop", 14));
-        brand.Margin = new(14, 0);
-        brand.VerticalAlignment = VerticalAlignment.Center;
         var whole = new Panel { Children = { body } };
         if (updates is not null)
             whole.Children.Add(new WhatsNewView(updates, Kit()));
-        var (bar, inside) = TitleBar.Add(this, whole, brand);
-        bar.Paint(Border.BackgroundProperty, "Bg");
+        // The crown is the title bar: the kit's bar stays underneath and keeps dragging and double clicks.
+        var (bar, inside) = TitleBar.Add(this, whole, new Panel());
         inside.Paint(Panel.BackgroundProperty, "Page");
+        var crown = Tree.Crown();
+        Content = null;
+        Content = new Panel { Children = { inside, crown } };
+        // Where the desktop draws its own title bar there is no crown, and the menu starts at the top.
+        crown[!IsVisibleProperty] = bar[!IsVisibleProperty];
+        crown[!MarginProperty] = inside[!MarginProperty]; // on Linux the window includes its shadow
+        bar.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+                Under();
+        };
+        Under();
+        void Under()
+        {
+            side.Margin = new(10, bar.IsVisible ? 64 : 12, 10, 4);
+            _scroll.Margin = new(0, bar.IsVisible ? 16 : 0, 0, 0);
+        }
 
         // Only the list of versions changes on its own. Other pages are not drawn again while you type in them.
         _bench.Changed += Redraw;
