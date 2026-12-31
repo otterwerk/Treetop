@@ -342,6 +342,28 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
+    public async Task An_old_build_you_download_by_hand_stays()
+    {
+        await _bench.Check();
+        var (newer, old) = (Build("4.2.7"), Build("4.2.6"));
+        _bench.Delete(old);
+        _bench.Rules[1].Keep = 1;
+        await _bench.Download(old);
+        Assert.Equal(State.Ready, old.State);
+        await _bench.Check();
+        Assert.Equal((State.Ready, State.Ready), (old.State, newer.State));
+    }
+
+    [Fact]
+    public async Task Nothing_is_downloaded_without_a_full_folder_for_it()
+    {
+        _bench.Setup.Folder = "";
+        await _bench.Check();
+        Assert.All(_bench.Builds, b => Assert.Equal(State.NotHere, b.State));
+        Assert.NotNull(_bench.Problem);
+    }
+
+    [Fact]
     public void A_step_moves_up()
     {
         _bench.MoveUp(_bench.Steps[1]);

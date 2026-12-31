@@ -13,7 +13,8 @@ internal sealed partial class MainWindow
     private StackPanel Rules()
     {
         var page = Column(10, Head(Texts.T("Auto download", "Automatisch laden"),
-            Texts.T("New pipeline runs that match a rule are downloaded on their own.", "Neue Pipeline-Läufe, die zu einer Regel passen, werden von selbst geladen.")));
+            Texts.T("New pipeline runs that match a rule are downloaded on their own. Builds you download yourself stay until you delete them.",
+                "Neue Pipeline-Läufe, die zu einer Regel passen, werden von selbst geladen. Selbst geladene Builds bleiben, bis du sie löschst.")));
         var at = 0;
         foreach (var rule in _bench.Rules)
         {
