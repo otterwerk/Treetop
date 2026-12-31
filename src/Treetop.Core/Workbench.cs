@@ -1,20 +1,46 @@
 namespace Treetop.Core;
 
 /// <summary>
-/// The builds on this PC and what can be done with them. For now it only pretends: nothing is downloaded,
-/// started or deleted outside the app.
+/// The builds on this PC and what can be done with them. It is used from one thread only, the window's. Starting and
+/// stopping only pretend for now.
 /// </summary>
-public sealed class Workbench
+public sealed class Workbench(Setup setup)
 {
-    public List<Build> Builds { get; } = [];
-    public List<Rule> Rules { get; } = [];
-    public List<Step> Steps { get; } = [];
-    public string Folder { get; set; } = @"D:\Versions";
+    private readonly SemaphoreSlim _oneAtATime = new(1);
+    private readonly Dictionary<Build, CancellationTokenSource> _loading = [];
+    private bool _checking;
+
+    public Setup Setup { get; } = setup;
+    public List<Build> Builds => Setup.Builds;
+    public List<Rule> Rules => Setup.Rules;
+    public List<Step> Steps => Setup.Steps;
+
+    /// <summary>Set once Azure DevOps is connected.</summary>
+    public IBuildSource? Source { get; set; }
 
     /// <summary>Only one build runs at a time, because all of them use the same ports.</summary>
     public Build? Running { get; private set; }
 
+    /// <summary>What went wrong last, in the app's language.</summary>
+    public string? Problem { get; private set; }
+
+    public DateTimeOffset? Checked { get; private set; }
+
+    /// <summary>Something that is worth saving changed.</summary>
     public event Action? Changed;
+
+    /// <summary>A download got further.</summary>
+    public event Action? Progressed;
+
+    public string FolderOf(Build build) => Folders.Of(Setup.Folder, build.Line, build.Name);
+
+    /// <summary>Makes the list match the disk, after a start of the app: folders may be gone.</summary>
+    public void Look()
+    {
+        foreach (var build in Builds.Where(b => !_loading.ContainsKey(b)))
+            build.State = Folders.IsOurs(FolderOf(build)) ? State.Ready : State.NotHere;
+        Changed?.Invoke();
+    }
 
     public void Start(Build build)
     {
@@ -30,57 +56,135 @@ public sealed class Workbench
         Changed?.Invoke();
     }
 
-    public void Download(Build build)
+    /// <summary>Looks for new runs of every rule and downloads those that are wanted.</summary>
+    public async Task Check()
     {
-        if (build.State != State.NotHere)
+        if (Source is not { } source || _checking)
             return;
-        (build.State, build.Percent) = (State.Downloading, 0);
+        _checking = true;
+        Problem = null;
+        Changed?.Invoke();
+        var wanted = new List<Build>();
+        try
+        {
+            foreach (var rule in Rules.Where(r => Folders.Safe(r.Folder) is not null && r.Pipeline.Trim().Length > 0).ToList())
+            {
+                try
+                {
+                    var runs = await source.Find(rule, CancellationToken.None);
+                    // Oldest first, each put on top, so the newest is at the top of the list.
+                    foreach (var (run, name) in runs.Reverse())
+                    {
+                        var build = Builds.FirstOrDefault(b => b.Line == rule.Folder && b.Name == name);
+                        if (build is null)
+                            Builds.Insert(0, build = new() { Line = rule.Folder, Name = name, Run = run, State = State.NotHere });
+                        if (rule.Download && build is { State: State.NotHere, Deleted: false })
+                            wanted.Add(build);
+                    }
+                }
+                catch (Exception e) when (e is AzureException or ArgumentException)
+                {
+                    Problem = e.Message;
+                }
+            }
+            Checked = DateTimeOffset.Now;
+            Changed?.Invoke();
+            foreach (var build in wanted)
+                await Download(build);
+        }
+        finally
+        {
+            _checking = false;
+            Changed?.Invoke();
+        }
+    }
+
+    public bool Checking => _checking;
+
+    public async Task Download(Build build)
+    {
+        if (build.State != State.NotHere || Source is not { } source || Rules.FirstOrDefault(r => r.Folder == build.Line) is not { } rule)
+            return;
+        var stop = new CancellationTokenSource();
+        _loading[build] = stop;
+        (build.State, build.Percent, build.Deleted) = (State.Downloading, 0, false);
+        Changed?.Invoke();
+        var percent = new Progress<int>(now =>
+        {
+            build.Percent = now;
+            Progressed?.Invoke();
+        });
+        var done = false;
+        try
+        {
+            await _oneAtATime.WaitAsync(stop.Token);
+            try
+            {
+                await Folders.Make(FolderOf(build), folder => source.Fetch(build.Run, rule, folder, percent, stop.Token));
+                done = true;
+            }
+            finally
+            {
+                _oneAtATime.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is AzureException or IOException or UnauthorizedAccessException or InvalidDataException or HttpRequestException)
+        {
+            Problem = $"{build.Name}: {e.Message}";
+        }
+        finally
+        {
+            _loading.Remove(build);
+            build.State = done ? State.Ready : State.NotHere;
+        }
+        if (done)
+            Trim(rule);
         Changed?.Invoke();
     }
 
     public void Cancel(Build build)
     {
-        if (build.State != State.Downloading)
+        if (!_loading.TryGetValue(build, out var stop))
             return;
-        build.State = State.NotHere;
-        Changed?.Invoke();
+        build.Deleted = true; // or the next check would start it again
+        stop.Cancel();
     }
 
     /// <summary>Takes the files off this PC. The build stays in the list and can be downloaded again.</summary>
     public void Delete(Build build)
     {
-        if (build == Running || build.State != State.Ready)
+        if (build == Running || build.State != State.Ready || !Remove(build))
             return;
-        build.State = State.NotHere;
+        build.Deleted = true;
         Changed?.Invoke();
     }
 
-    /// <summary>Lets running downloads get further.</summary>
-    public void Tick(int percent = 7)
+    private bool Remove(Build build)
     {
-        var loading = Builds.Where(b => b.State == State.Downloading).ToList();
-        if (loading.Count == 0)
-            return;
-        foreach (var build in loading)
+        try
         {
-            build.Percent = Math.Min(100, build.Percent + percent);
-            if (build.Percent < 100)
-                continue;
-            build.State = State.Ready;
-            Trim(build.Line);
+            Folders.Remove(FolderOf(build));
+            build.State = State.NotHere;
+            return true;
         }
-        Changed?.Invoke();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A program of it may still be open.
+            Problem = $"{build.Name}: {e.Message}";
+            Changed?.Invoke();
+            return false;
+        }
     }
 
     /// <summary>Keeps the newest builds of a release line, as many as its rule says. The running one is never removed.</summary>
-    private void Trim(string line)
+    private void Trim(Rule rule)
     {
-        if (Rules.FirstOrDefault(r => r.Folder == line) is not { } rule)
-            return;
-        // The list has the newest first.
-        foreach (var old in Builds.Where(b => b.Line == line && b.State == State.Ready).Skip(Math.Max(1, rule.Keep)))
-            if (old != Running)
-                old.State = State.NotHere;
+        var here = Builds.Where(b => b.Line == rule.Folder && b.State == State.Ready).OrderByDescending(b => b.Run).ToList();
+        foreach (var old in here.Skip(Math.Max(1, rule.Keep)).Where(b => b != Running))
+            Remove(old);
     }
 
     public void MoveUp(Step step)
@@ -100,4 +204,9 @@ public sealed class Workbench
     public void Add(Rule rule) { Rules.Add(rule); Changed?.Invoke(); }
 
     public void Remove(Rule rule) { Rules.Remove(rule); Changed?.Invoke(); }
+
+    /// <summary>A text field changed. It is saved without drawing the page again.</summary>
+    public void Edited() => Edit?.Invoke();
+
+    public event Action? Edit;
 }

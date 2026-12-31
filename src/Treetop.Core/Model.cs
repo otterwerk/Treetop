@@ -2,12 +2,17 @@ namespace Treetop.Core;
 
 public enum State { NotHere, Downloading, Ready }
 
-/// <summary>One build of the product. <see cref="Line"/> is the release line it belongs to.</summary>
+/// <summary>One build of the product. <see cref="Line"/> is the release line it belongs to, and its folder.</summary>
 public sealed class Build
 {
     public required string Line { get; init; }
     public required string Name { get; init; }
+    /// <summary>The pipeline run in Azure DevOps.</summary>
+    public int Run { get; init; }
     public State State { get; set; } = State.Ready;
+    /// <summary>You deleted it, so it is not downloaded again on its own.</summary>
+    public bool Deleted { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
     public int Percent { get; set; }
 }
 
@@ -37,4 +42,18 @@ public sealed class Step
     /// <summary>The seconds or the port, depending on <see cref="Wait"/>.</summary>
     public int WaitFor { get; set; }
     public bool AsAdmin { get; set; }
+}
+
+/// <summary>Everything Treetop remembers. The token is not part of it, it is in the Credential Manager.</summary>
+public sealed class Setup
+{
+    public string Organization { get; set; } = "";
+    public string Project { get; set; } = "";
+    /// <summary>The app whose saved token is used: Treetop's own or another Otterwerk app's.</summary>
+    public string TokenFrom { get; set; } = "";
+    public string Folder { get; set; } = "";
+    public Language Language { get; set; }
+    public List<Rule> Rules { get; set; } = [];
+    public List<Step> Steps { get; set; } = [];
+    public List<Build> Builds { get; set; } = [];
 }

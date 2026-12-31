@@ -18,10 +18,10 @@ internal sealed partial class MainWindow
         {
             var i = at++;
             var on = new CheckBox { Name = "Download" + i, Content = Texts.T("Download new builds", "Neue Builds laden"), IsChecked = rule.Download };
-            on.IsCheckedChanged += (_, _) => rule.Download = on.IsChecked == true;
+            on.IsCheckedChanged += (_, _) => { rule.Download = on.IsChecked == true; _bench.Edited(); };
             var keep = new NumericUpDown { Name = "Keep" + i, Value = rule.Keep, Minimum = 1, Maximum = 50, Increment = 1, FormatString = "0", Width = 110 };
-            keep.ValueChanged += (_, _) => rule.Keep = (int)(keep.Value ?? rule.Keep);
-            var remove = Button("RemoveRule" + i, Texts.T("Remove", "Entfernen"), () => _bench.Remove(rule));
+            keep.ValueChanged += (_, _) => { rule.Keep = (int)(keep.Value ?? rule.Keep); _bench.Edited(); };
+            var remove = Button("RemoveRule" + i, Texts.T("Remove", "Entfernen"), () => { _bench.Remove(rule); Draw(); });
             var bottom = new DockPanel();
             DockPanel.SetDock(remove, Dock.Right);
             bottom.Children.AddRange([remove, on]);
@@ -37,7 +37,7 @@ internal sealed partial class MainWindow
             ]);
             page.Children.Add(Card(Column(10, fields, bottom)));
         }
-        page.Children.Add(Left(Button("AddRule", Texts.T("Add rule", "Regel hinzufügen"), () => _bench.Add(new Rule()))));
+        page.Children.Add(Left(Button("AddRule", Texts.T("Add rule", "Regel hinzufügen"), () => { _bench.Add(new Rule()); Draw(); })));
         return page;
     }
 
@@ -50,18 +50,18 @@ internal sealed partial class MainWindow
         foreach (var step in _bench.Steps)
         {
             var i = at++;
-            var shows = Choice("Shows" + i, [Texts.T("Command line", "Konsole"), Texts.T("Window", "Fenster")], (int)step.Shows, v => step.Shows = (Shows)v, 130);
+            var shows = Choice("Shows" + i, [Texts.T("Command line", "Konsole"), Texts.T("Window", "Fenster")], (int)step.Shows, v => { step.Shows = (Shows)v; _bench.Edited(); }, 130);
             var number = Input("WaitFor" + i, step.WaitFor.ToString(), v => step.WaitFor = int.TryParse(v, out var n) ? n : 0, 70);
             var numberField = Field("", number);
             void Number() => numberField.IsVisible = step.Wait != Wait.None;
             var wait = Choice("Wait" + i, [Texts.T("Do not wait", "Nicht warten"), Texts.T("Wait seconds", "Sekunden warten"), Texts.T("Wait for port", "Auf Port warten")],
-                (int)step.Wait, v => { step.Wait = (Wait)v; Number(); }, 160);
+                (int)step.Wait, v => { step.Wait = (Wait)v; Number(); _bench.Edited(); }, 160);
             Number();
             var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator", "Als Administrator"), IsChecked = step.AsAdmin };
-            admin.IsCheckedChanged += (_, _) => step.AsAdmin = admin.IsChecked == true;
-            var up = Button("Up" + i, "↑", () => _bench.MoveUp(step)).Say(Texts.T("Move up", "Nach oben"));
+            admin.IsCheckedChanged += (_, _) => { step.AsAdmin = admin.IsChecked == true; _bench.Edited(); };
+            var up = Button("Up" + i, "↑", () => { _bench.MoveUp(step); Draw(); }).Say(Texts.T("Move up", "Nach oben"));
             up.IsEnabled = i > 0;
-            var buttons = Row(6, up, Button("RemoveStep" + i, Texts.T("Remove", "Entfernen"), () => _bench.Remove(step)));
+            var buttons = Row(6, up, Button("RemoveStep" + i, Texts.T("Remove", "Entfernen"), () => { _bench.Remove(step); Draw(); }));
             var bottom = new DockPanel();
             DockPanel.SetDock(buttons, Dock.Right);
             bottom.Children.AddRange([buttons, admin]);
@@ -76,31 +76,9 @@ internal sealed partial class MainWindow
             ]);
             page.Children.Add(Card(Column(10, fields, bottom)));
         }
-        page.Children.Add(Left(Button("AddStep", Texts.T("Add step", "Schritt hinzufügen"), () => _bench.Add(new Step()))));
+        page.Children.Add(Left(Button("AddStep", Texts.T("Add step", "Schritt hinzufügen"), () => { _bench.Add(new Step()); Draw(); })));
         return page;
     }
-
-    private StackPanel Setup()
-    {
-        var language = Choice("Language", [Texts.T("Like Windows", "Wie Windows"), "English", "Deutsch"], (int)_language, v =>
-        {
-            _language = (Language)v;
-            Texts.Use(_language);
-            // The list is closing right now, so the page is drawn a moment later.
-            Avalonia.Threading.Dispatcher.UIThread.Post(Draw);
-        });
-        var theme = Choice("Theme", [Texts.T("Like Windows", "Wie Windows"), Texts.T("Light", "Hell"), Texts.T("Dark", "Dunkel")],
-            Application.Current!.RequestedThemeVariant == ThemeVariant.Light ? 1 : Application.Current.RequestedThemeVariant == ThemeVariant.Dark ? 2 : 0,
-            v => Application.Current.RequestedThemeVariant = v == 1 ? ThemeVariant.Light : v == 2 ? ThemeVariant.Dark : ThemeVariant.Default);
-        return Column(10, Head(Texts.T("Settings", "Einstellungen"), Texts.T("Azure DevOps and saving come with the next steps.", "Azure DevOps und Speichern kommen mit den nächsten Schritten.")),
-            Card(Column(10,
-                Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", _bench.Folder, v => _bench.Folder = v, 320)),
-                Field(Texts.T("Language", "Sprache"), language),
-                Field(Texts.T("Appearance", "Aussehen"), theme))),
-            new MadeByOtters(Kit()));
-    }
-
-    private Language _language = Language.System;
 
     private static UpdateLook Kit() => new("Treetop", Texts.T,
         () =>
@@ -122,10 +100,16 @@ internal sealed partial class MainWindow
         return Column(3, text, Left(input.Say(label)));
     }
 
-    private static TextBox Input(string name, string text, Action<string> set, double width)
+    private TextBox Input(string name, string text, Action<string> set, double width)
     {
         var box = new TextBox { Name = name, Text = text, Width = width };
-        box.TextChanged += (_, _) => set(box.Text ?? "");
+        box.TextChanged += (_, _) =>
+        {
+            if (box.Text == text)
+                return;
+            set(text = box.Text ?? "");
+            _bench.Edited();
+        };
         return box;
     }
 

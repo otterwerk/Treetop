@@ -1,0 +1,146 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using OtterKit.App;
+using static Treetop.Look;
+
+namespace Treetop;
+
+internal sealed partial class MainWindow
+{
+    private const string Own = "Treetop";
+    private readonly IAccess _access;
+    private string _typedPlace = "", _typedToken = "";
+    private string? _connectProblem;
+    private bool _connecting;
+
+    /// <summary>Connects with what is saved, when the app starts.</summary>
+    public async Task Reconnect()
+    {
+        var setup = _bench.Setup;
+        if (setup.Organization.Length == 0 || _access.Read(new(setup.TokenFrom, setup.Organization)) is not { } secret)
+            return;
+        await Connect(setup.Organization, setup.Project, secret, setup.TokenFrom);
+    }
+
+    private async Task Connect(string organization, string project, string secret, string from, bool save = false)
+    {
+        (_connecting, _connectProblem) = (true, null);
+        Draw();
+        try
+        {
+            var source = await _access.Connect(organization, project, secret);
+            if (save && !_access.Save(new(from, organization), secret))
+                _connectProblem = Texts.T("Connected, but the token couldn't be saved. It is gone after closing Treetop.",
+                    "Verbunden, aber der Token konnte nicht gespeichert werden. Er ist nach dem Schließen weg.");
+            (_bench.Setup.Organization, _bench.Setup.Project, _bench.Setup.TokenFrom) = (organization, project, from);
+            _bench.Source = source;
+            _typedToken = "";
+            _bench.Edited();
+        }
+        catch (Exception e) when (e is AzureException or ArgumentException)
+        {
+            _connectProblem = e.Message;
+        }
+        _connecting = false;
+        Draw();
+        await _bench.Check();
+    }
+
+    private StackPanel Setup()
+    {
+        var setup = _bench.Setup;
+        var language = Choice("Language", [Texts.T("Like Windows", "Wie Windows"), "English", "Deutsch"], (int)setup.Language, v =>
+        {
+            setup.Language = (Language)v;
+            Texts.Use(setup.Language);
+            _bench.Edited();
+            // The list is closing right now, so the page is drawn a moment later.
+            Dispatcher.UIThread.Post(Draw);
+        });
+        var theme = Choice("Theme", [Texts.T("Like Windows", "Wie Windows"), Texts.T("Light", "Hell"), Texts.T("Dark", "Dunkel")],
+            Application.Current!.RequestedThemeVariant == ThemeVariant.Light ? 1 : Application.Current.RequestedThemeVariant == ThemeVariant.Dark ? 2 : 0,
+            v => Application.Current.RequestedThemeVariant = v == 1 ? ThemeVariant.Light : v == 2 ? ThemeVariant.Dark : ThemeVariant.Default);
+        return Column(10, Head(Texts.T("Settings", "Einstellungen"), Texts.T("Where your builds come from and where they go.", "Woher deine Builds kommen und wohin sie gehen.")),
+            Azure(),
+            Card(Column(10,
+                Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", setup.Folder, v => setup.Folder = v, 420)),
+                Field(Texts.T("Language", "Sprache"), language),
+                Field(Texts.T("Appearance", "Aussehen"), theme))),
+            new MadeByOtters(Kit()));
+    }
+
+    private Border Azure()
+    {
+        var setup = _bench.Setup;
+        var card = Column(10, Heading("Azure DevOps", 15));
+        if (_connectProblem is { } problem)
+            card.Children.Add(Label(problem, 14, color: "Warn"));
+        if (_bench.Source is not null)
+        {
+            var from = setup.TokenFrom == Own ? "" : Texts.T($" with {setup.TokenFrom}'s token", $" mit dem Token von {setup.TokenFrom}");
+            card.Children.Add(Label(Texts.T($"Connected to {setup.Organization} / {setup.Project}{from}.", $"Verbunden mit {setup.Organization} / {setup.Project}{from}.")));
+            card.Children.Add(Left(Button("Disconnect", Texts.T("Disconnect", "Trennen"), () =>
+            {
+                // Another app's token stays: it is that app's connection.
+                if (setup.TokenFrom == Own)
+                    _access.Forget(new(Own, setup.Organization));
+                _bench.Source = null;
+                setup.TokenFrom = "";
+                _bench.Edited();
+                Draw();
+            })));
+            return Card(card);
+        }
+        if (_typedPlace.Length == 0 && setup.Organization.Length > 0)
+            _typedPlace = $"https://dev.azure.com/{setup.Organization}/{setup.Project}";
+        var place = Input("Place", _typedPlace, v => _typedPlace = v, 420);
+        place.PlaceholderText = "https://dev.azure.com/organization/project";
+        card.Children.Add(Field(Texts.T("Address of your project", "Adresse deines Projekts"), place));
+        var token = Input("Token", _typedToken, v => _typedToken = v, 420);
+        token.PasswordChar = '•';
+        card.Children.Add(Field(Texts.T("Personal access token with \"Build: Read\"", "Persönlicher Zugriffstoken mit „Build: Read“"), token));
+        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+        var connect = Button("Connect", _connecting ? Texts.T("Connecting…", "Verbindet…") : Texts.T("Connect", "Verbinden"), () =>
+        {
+            if (Where() is { } at && _typedToken.Trim().Length > 0)
+                _ = Connect(at.Organization, at.Project, _typedToken, Own, save: true);
+            else if (Where() is not null)
+                Say(Texts.T("Paste your token first.", "Füge zuerst deinen Token ein."));
+        }, main: true);
+        connect.IsEnabled = !_connecting;
+        buttons.Children.Add(connect);
+        var i = 0;
+        foreach (var saved in _access.Saved())
+        {
+            var use = saved;
+            buttons.Children.Add(Button("Use" + i++, Texts.T($"Use {saved.App}'s token ({saved.Organization})", $"Token von {saved.App} nehmen ({saved.Organization})"), () =>
+            {
+                if (Where() is not { } at)
+                    return;
+                if (!string.Equals(at.Organization, use.Organization, StringComparison.OrdinalIgnoreCase))
+                    Say(Texts.T($"That token is for {use.Organization}.", $"Dieser Token ist für {use.Organization}."));
+                else if (_access.Read(use) is { } secret)
+                    _ = Connect(at.Organization, at.Project, secret, use.App);
+            }));
+        }
+        card.Children.Add(buttons);
+        return Card(card);
+    }
+
+    private (string Organization, string Project)? Where()
+    {
+        var at = AzureClient.Place(_typedPlace);
+        if (at is null)
+            Say(Texts.T("Paste the address of your project, like https://dev.azure.com/organization/project.",
+                "Füge die Adresse deines Projekts ein, etwa https://dev.azure.com/organisation/projekt."));
+        return at;
+    }
+
+    private void Say(string problem)
+    {
+        _connectProblem = problem;
+        Draw();
+    }
+}
