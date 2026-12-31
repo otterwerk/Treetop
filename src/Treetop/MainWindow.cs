@@ -19,7 +19,6 @@ internal sealed partial class MainWindow : Window
     private readonly StackPanel _nav = new() { Spacing = 4 };
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;
-    private readonly Image _otter = Picture("buildegard-stand", 158);
     private Page _shown;
     private readonly Updates? _updates;
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
@@ -35,10 +34,6 @@ internal sealed partial class MainWindow : Window
 
         var side = new DockPanel { Width = 190, Margin = new(10, 12, 10, 4) };
         DockPanel.SetDock(_nav, Dock.Top);
-        _otter.VerticalAlignment = VerticalAlignment.Bottom;
-        // Left of the trunk, not right in front of it
-        _otter.HorizontalAlignment = HorizontalAlignment.Left;
-        _otter.Margin = new(-6, 0, 0, 0);
         side.Children.Add(_nav);
         if (updates is not null)
         {
@@ -78,12 +73,15 @@ internal sealed partial class MainWindow : Window
 
         // Only the list of versions changes on its own. Other pages are not drawn again while you type in them.
         _bench.Changed += Redraw;
+        _bench.Changed += Pose;
         _bench.Progressed += Redraw;
         Closed += (_, _) =>
         {
             _bench.Changed -= Redraw;
+            _bench.Changed -= Pose;
             _bench.Progressed -= Redraw;
         };
+        Pose();
         Draw();
     }
 

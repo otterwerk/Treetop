@@ -121,6 +121,18 @@ public sealed class WindowTests
             Shot(w, page.ToLowerInvariant());
         }
         Assert.Contains("Einstellungen", Words(w));
+        // She rakes until a build is on its way, then waters.
+        var otter = w.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "Buildegard");
+        Assert.Equal("rake", otter.Tag);
+        var build = bench.Builds[0];
+        var before = build.State;
+        build.State = State.Downloading;
+        var nothing = new Rule();
+        bench.Add(nothing); // any change makes her look again
+        Assert.Equal("water", otter.Tag);
+        build.State = before;
+        bench.Remove(nothing);
+        Assert.Equal("rake", otter.Tag);
         // A release line: one item switched off, one added, shown with where it comes from.
         Click(w, "NavSteps");
         Click(w, "Line1");
