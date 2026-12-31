@@ -69,12 +69,23 @@ internal sealed partial class MainWindow
             Azure(),
             Card(Column(10,
                 Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", setup.Folder, v => setup.Folder = v, 420)),
+                FixedFolder(),
                 Field(Texts.T("Language", "Sprache"), language),
                 Field(Texts.T("Appearance", "Aussehen"), theme),
                 AtSignIn())),
             Sharing(),
             NewVersions(),
             new MadeByOtters(Kit()));
+    }
+
+    private StackPanel FixedFolder()
+    {
+        var box = Input("FixedFolder", _bench.Setup.FixedFolder, v => _bench.Setup.FixedFolder = v, 420);
+        box.PlaceholderText = @"C:\Product";
+        return Column(3,
+            Field(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)"), box),
+            Label(Texts.T("A link that leads to whichever version you started. Programs start from there.",
+                "Eine Verknüpfung zur gerade gestarteten Version. Die Programme starten von dort."), 13, color: "Dim"));
     }
 
     private static Control AtSignIn()

@@ -102,6 +102,32 @@ public static class Folders
         }
     }
 
+    /// <summary>
+    /// Makes <paramref name="link"/> lead to <paramref name="target"/>. On Windows it is a junction, which needs no
+    /// administrator. A real folder is never touched.
+    /// </summary>
+    public static void Link(string link, string target)
+    {
+        var at = new DirectoryInfo(link);
+        if (at.LinkTarget is null && (at.Exists || File.Exists(link)))
+            throw new IOException(Texts.T($"{link} is a real folder. Move it away or choose another fixed folder.", $"{link} ist ein echter Ordner. Verschiebe ihn oder wähle einen anderen festen Ordner."));
+        if (at.LinkTarget is not null)
+            Directory.Delete(link); // only the link, not what it leads to
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+        var info = new System.Diagnostics.ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
+        // Quotes keep cmd from reading anything in a path as a command. A path cannot contain a quote.
+        info.Arguments = $"/d /s /c \"mklink /J \"{link}\" \"{target}\"\"";
+        using var process = System.Diagnostics.Process.Start(info)!;
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+            throw new IOException(Texts.T($"The link {link} couldn't be made. It needs a folder you may write to.", $"Die Verknüpfung {link} ließ sich nicht anlegen. Sie braucht einen Ordner, in den du schreiben darfst."));
+    }
+
     public static void Remove(string folder, bool evenUnmarked = false)
     {
         if (Directory.Exists(folder) && (evenUnmarked || IsOurs(folder)))

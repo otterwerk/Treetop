@@ -54,6 +54,8 @@ public sealed class Setup
     public string TokenFrom { get; set; } = "";
     public string Folder { get; set; } = "";
     public Language Language { get; set; }
+    /// <summary>A folder that always leads to the version that was started, or empty.</summary>
+    public string FixedFolder { get; set; } = "";
     public List<Rule> Rules { get; set; } = [];
     public List<Step> Steps { get; set; } = [];
     public List<Change> Changes { get; set; } = [];

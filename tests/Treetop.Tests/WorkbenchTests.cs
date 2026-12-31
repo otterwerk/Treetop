@@ -256,6 +256,34 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
+    public async Task The_fixed_folder_leads_to_the_version_that_was_started()
+    {
+        await _bench.Check();
+        var link = Path.Combine(_bench.Setup.Folder, "current");
+        _bench.Setup.FixedFolder = link;
+        await _bench.Start(Build("4.2.7"));
+        Assert.Equal("8", File.ReadAllText(Path.Combine(link, "Server", "Server.exe")));
+        await _bench.Start(Build("4.2.6"));
+        Assert.Null(_bench.Problem);
+        Assert.Equal("7", File.ReadAllText(Path.Combine(link, "Server", "Server.exe")));
+        // The older one is still whole.
+        Assert.True(File.Exists(Path.Combine(_bench.FolderOf(Build("4.2.7")), "Server", "Server.exe")));
+    }
+
+    [Fact]
+    public async Task A_real_folder_is_not_replaced_by_the_link()
+    {
+        await _bench.Check();
+        var mine = Path.Combine(_bench.Setup.Folder, "mine");
+        Directory.CreateDirectory(mine);
+        File.WriteAllText(Path.Combine(mine, "notes.txt"), "keep me");
+        _bench.Setup.FixedFolder = mine;
+        await _bench.Start(Build("4.2.7"));
+        Assert.Null(_bench.Running);
+        Assert.Equal("keep me", File.ReadAllText(Path.Combine(mine, "notes.txt")));
+    }
+
+    [Fact]
     public void A_step_moves_up()
     {
         _bench.MoveUp(_bench.Steps[1]);

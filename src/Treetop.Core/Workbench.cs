@@ -90,6 +90,13 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         {
             // Again at every start, so a change to your files counts right away.
             Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
+            if (Setup.FixedFolder.Trim() is { Length: > 0 } fixedFolder)
+            {
+                // From here on the build is used through the fixed folder, also in {build}.
+                var link = Path.GetFullPath(Environment.ExpandEnvironmentVariables(fixedFolder), Setup.Folder);
+                Folders.Link(link, Path.GetFullPath(folder));
+                folder = link;
+            }
             await MakeChanges(build, folder, _starting.Token);
             foreach (var step in steps)
             {
