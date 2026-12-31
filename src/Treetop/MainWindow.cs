@@ -97,6 +97,9 @@ internal sealed partial class MainWindow : Window
     private void Show(Page page)
     {
         (_shown, _deleting) = (page, null);
+        // The folder for the versions may have been changed in the settings.
+        if (page == Page.Versions)
+            _bench.Look();
         Draw();
         _scroll.Offset = default;
     }

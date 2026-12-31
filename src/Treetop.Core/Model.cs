@@ -12,6 +12,8 @@ public sealed class Build
     public State State { get; set; } = State.Ready;
     /// <summary>You deleted it, so it is not downloaded again on its own.</summary>
     public bool Deleted { get; set; }
+    /// <summary>You downloaded it yourself, so it stays until you delete it, however many are newer.</summary>
+    public bool ByHand { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public int Percent { get; set; }
 }

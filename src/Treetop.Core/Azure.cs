@@ -110,6 +110,11 @@ public sealed partial class AzureClient : IBuildSource
             var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false));
             return (answer?["value"] as JsonArray)?.OfType<JsonNode>().ToList() ?? [];
         }
+        catch (Exception e) when (e is HttpRequestException or IOException)
+        {
+            // The connection dropped while the answer was read.
+            throw new AzureException(Texts.T("Azure DevOps can't be reached.", "Azure DevOps ist nicht erreichbar."));
+        }
         catch (System.Text.Json.JsonException)
         {
             throw new AzureException(Texts.T("Azure DevOps sent something unreadable.", "Azure DevOps hat etwas Unlesbares geschickt."));

@@ -364,7 +364,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             Checked = DateTimeOffset.Now;
             Changed?.Invoke();
             foreach (var build in wanted)
-                await Download(build);
+                await Download(build, byHand: false);
         }
         finally
         {
@@ -375,10 +375,17 @@ public sealed class Workbench(Setup setup, IProcesses processes)
 
     public bool Checking => _checking;
 
-    public async Task Download(Build build)
+    public async Task Download(Build build, bool byHand = true)
     {
         if (build.State != State.NotHere || Source is not { } source || Rules.FirstOrDefault(r => r.Folder == build.Line) is not { } rule)
             return;
+        // An empty or half typed folder in the settings must not put builds wherever Treetop happens to run.
+        if (!Path.IsPathFullyQualified(Setup.Folder))
+        {
+            Problem = Texts.T("Under Settings, give a whole path for the versions, like C:\\Treetop.", "Gib in den Einstellungen einen ganzen Pfad für die Versionen an, etwa C:\\Treetop.");
+            Changed?.Invoke();
+            return;
+        }
         var stop = new CancellationTokenSource();
         _loading[build] = stop;
         (build.State, build.Percent, build.Deleted) = (State.Downloading, 0, false);
@@ -420,7 +427,10 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             build.State = done ? State.Ready : State.NotHere;
         }
         if (done)
+        {
+            build.ByHand = byHand;
             Trim(rule);
+        }
         Changed?.Invoke();
     }
 
@@ -437,7 +447,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     {
         if (build == Running || build.State != State.Ready || !Remove(build))
             return;
-        build.Deleted = true;
+        (build.Deleted, build.ByHand) = (true, false);
         Changed?.Invoke();
     }
 
@@ -461,7 +471,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     /// <summary>Keeps the newest builds of a release line, as many as its rule says. The running one is never removed.</summary>
     private void Trim(Rule rule)
     {
-        var here = Builds.Where(b => b.Line == rule.Folder && b.State == State.Ready).OrderByDescending(b => b.Run).ToList();
+        var here = Builds.Where(b => b.Line == rule.Folder && b.State == State.Ready && !b.ByHand).OrderByDescending(b => b.Run).ToList();
         foreach (var old in here.Skip(Math.Max(1, rule.Keep)).Where(b => b != Running))
             Remove(old);
     }
