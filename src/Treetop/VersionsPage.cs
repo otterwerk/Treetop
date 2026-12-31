@@ -52,7 +52,7 @@ internal sealed partial class MainWindow
             buttons.Children.Add(Button("ForceStop", Texts.T("Force stop", "Hart beenden"), () => _ = _bench.Stop(hard: true)));
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         var parts = new WrapPanel { ItemSpacing = 16, LineSpacing = 4 };
-        foreach (var step in _bench.Steps.Where(s => s.Name.Length > 0))
+        foreach (var step in _bench.StepsOf(_bench.Setup.RunningLine).Where(s => s.Origin != Origin.Off).Select(s => s.Item).Where(s => s.Name.Length > 0))
         {
             var alive = _bench.IsAlive(step);
             parts.Children.Add(Label((alive ? "● " : "○ ") + step.Name, 14, color: alive ? "Accent" : "Dim"));

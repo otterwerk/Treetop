@@ -121,6 +121,19 @@ public sealed class WindowTests
             Shot(w, page.ToLowerInvariant());
         }
         Assert.Contains("Einstellungen", Words(w));
+        // A release line: one item switched off, one added, shown with where it comes from.
+        Click(w, "NavSteps");
+        Click(w, "Line1");
+        Click(w, "Off2");
+        Click(w, "AddStep");
+        Assert.Contains(Origin.Added, bench.StepsOf(bench.Lines[0]).Select(s => s.Origin));
+        Assert.Contains(Origin.Off, bench.StepsOf(bench.Lines[0]).Select(s => s.Origin));
+        Assert.Equal(3, bench.Steps.Count);
+        Click(w, "UseDefault2");
+        Click(w, "RemoveStep3");
+        Assert.Empty(bench.Setup.Lines);
+        Click(w, "Line0");
+
         Click(w, "NavSteps");
         Click(w, "Up1");
         Assert.Equal("Worker", bench.Steps[0].Name);

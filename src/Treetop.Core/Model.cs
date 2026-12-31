@@ -33,8 +33,10 @@ public enum Shows { CommandLine, Window }
 public enum Wait { None, Seconds, Port }
 
 /// <summary>One program of the product. The steps start from top to bottom and stop from bottom to top.</summary>
-public sealed class Step
+public sealed class Step : IItem
 {
+    public string Id { get; set; } = Items.NewId();
+    public string Before { get; set; } = "";
     public string Name { get; set; } = "";
     public string Program { get; set; } = "";
     public string Arguments { get; set; } = "";
@@ -59,6 +61,8 @@ public sealed class Setup
     public List<Rule> Rules { get; set; } = [];
     public List<Step> Steps { get; set; } = [];
     public List<Change> Changes { get; set; } = [];
+    /// <summary>By release line: where it differs from <see cref="Steps"/> and <see cref="Changes"/>.</summary>
+    public Dictionary<string, LineSettings> Lines { get; set; } = [];
     public List<Build> Builds { get; set; } = [];
     /// <summary>The build that was started, and its programs.</summary>
     public string RunningLine { get; set; } = "";

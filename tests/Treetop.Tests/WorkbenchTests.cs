@@ -189,8 +189,8 @@ public sealed class WorkbenchTests
             new() { Target = @"Server\appsettings.json", Key = "ConnectionStrings:Default", Value = "db_{line}" },
             new() { Target = @"Server\appsettings.json", Key = "Port", Value = "8080" },
             new() { Kind = ChangeKind.Text, Target = global, Key = "X", Value = "{build}" },
-            new() { Kind = ChangeKind.Text, Target = global, Key = "path", Value = "never", Line = "main" },
         ]);
+        _bench.AddFor("main", new Change { Kind = ChangeKind.Text, Target = global, Key = "path", Value = "never" });
         await _bench.Start(Build("4.2.7"));
         Assert.Null(_bench.Problem);
         var json = File.ReadAllText(settings);
@@ -281,6 +281,64 @@ public sealed class WorkbenchTests
         await _bench.Start(Build("4.2.7"));
         Assert.Null(_bench.Running);
         Assert.Equal("keep me", File.ReadAllText(Path.Combine(mine, "notes.txt")));
+    }
+
+    [Fact]
+    public async Task A_release_line_starts_with_its_own_differences()
+    {
+        await _bench.Check();
+        var (worker, client) = (_bench.Steps[1], _bench.Steps[2]);
+        _bench.OffFor("4.2", client);
+        _bench.ChangeFor("4.2", worker);
+        _bench.StepsOf("4.2")[1].Item.Arguments = "--old";
+        var extra = new Step { Name = "Bridge", Program = "Server/Server.exe" };
+        _bench.AddFor("4.2", extra);
+        _bench.MoveUpFor("4.2", extra);
+        _bench.MoveUpFor("4.2", extra);
+
+        Assert.Equal([("Server", Origin.Default), ("Bridge", Origin.Added), ("Worker", Origin.Changed), ("Client", Origin.Off)],
+            _bench.StepsOf("4.2").Select(s => (s.Item.Name, s.Origin)));
+        // The default and the other lines are as before.
+        Assert.Equal("", worker.Arguments);
+        Assert.Equal(["Server", "Worker", "Client"], _bench.StepsOf("main").Select(s => s.Item.Name));
+
+        await _bench.Start(Build("4.2.7"));
+        Assert.Null(_bench.Problem);
+        Assert.Equal(["Server", "Bridge", "Worker"], _bench.Setup.Programs.Select(p => p.Step));
+    }
+
+    [Fact]
+    public void A_line_keeps_following_the_default_where_it_does_not_differ()
+    {
+        var (server, worker) = (_bench.Steps[0], _bench.Steps[1]);
+        var extra = new Step { Name = "Bridge" };
+        _bench.ChangeFor("4.2", server);
+        _bench.AddFor("4.2", extra);
+        _bench.MoveUpFor("4.2", extra);
+        _bench.MoveUpFor("4.2", extra);
+        worker.Arguments = "--new";
+        Assert.Equal("--new", _bench.StepsOf("4.2").Single(s => s.Item.Name == "Worker").Item.Arguments);
+        // Before the worker, which now goes away: it stays in the same place.
+        _bench.Remove(worker);
+        Assert.Equal(["Server", "Bridge", "Client"], _bench.StepsOf("4.2").Select(s => s.Item.Name));
+        _bench.Remove(server);
+        _bench.UseDefault("4.2", extra);
+        Assert.Empty(_bench.Setup.Lines);
+    }
+
+    [Fact]
+    public void Lines_go_along_in_the_setup_file_and_imported_changes_stay_off()
+    {
+        var change = new Change { Target = "a.json", Key = "A", Value = "secret" };
+        _bench.Add(change);
+        _bench.ChangeFor("4.2", change);
+        _bench.OffFor("4.2", _bench.Steps[2]);
+        _bench.AddFor("4.2", new Change { Kind = ChangeKind.Script, Target = "mine.ps1" });
+        var other = Samples.Workbench();
+        other.Take(SetupFile.Read(SetupFile.Write(_bench.Setup))!);
+        var (item, origin) = Assert.Single(other.ChangesOf("4.2"));
+        Assert.Equal((Origin.Changed, "", false), (origin, item.Value, item.On));
+        Assert.Equal(Origin.Off, other.StepsOf("4.2")[2].Origin);
     }
 
     [Fact]
