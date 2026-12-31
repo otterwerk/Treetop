@@ -4,13 +4,21 @@ Stay on top of your ever branching product versions.
 
 Treetop fetches your builds from Azure DevOps and starts the version you choose. It is an [Otterwerk](https://github.com/otterwerk) app for Windows.
 
-**This is an early preview.** It connects to Azure DevOps and downloads your builds. It starts and stops them in your order.
+**This is new and not yet tried on a real product.**
 
-## What the first version will do
+## What it does
 
-- Download new pipeline runs on their own, filtered by pipeline, branch and run tag.
-- List the versions on your PC, grouped by release line, and start or switch with one click.
-- Start your programs in the right order and stop them again.
+- Downloads new pipeline runs on its own, filtered by pipeline, branch and run tag.
+- Lists the versions on your PC, grouped by release line, and starts or switches with one click.
+- Starts your programs in the right order and stops them again, with Ctrl+C for command lines.
+- Copies your own files over a build, such as a config with your database.
+- Shares its rules and start order with colleagues in a setup file.
+
+## Set it up
+
+1. Install `Treetop-x.y.z-x64.msi` from the [releases](https://github.com/otterwerk/Treetop/releases). It is not signed, so Windows SmartScreen warns on first run.
+2. Under Settings, paste the address of your Azure DevOps project and a personal access token with "Build: Read".
+3. Add a rule under Auto download and your programs under Start order.
 
 ## Build it
 

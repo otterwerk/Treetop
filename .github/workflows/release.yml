@@ -1,0 +1,117 @@
+name: Release
+run-name: Release ${{ inputs.version }}
+
+# Tests, builds the Windows installer, tries it out and publishes it as a GitHub release.
+# Start it from the Actions page: Run workflow, on main, with the version.
+# The notes come from the pull requests merged since the last release (release_notes.py).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. 0.2.0
+        required: true
+        type: string
+
+concurrency: release
+
+permissions:
+  contents: write
+  pull-requests: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prev: ${{ steps.v.outputs.prev }}
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: echo "::error::Release from main, not from $GITHUB_REF_NAME."; exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Version
+        id: v
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          version="${INPUT#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a version like 0.2.0."; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::$version is already released."; exit 1
+          fi
+          prev=$(git tag --list 'v*.*.*' --sort=-v:refname | head -n 1)
+          echo "Last release: ${prev:-none}. This one: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Test
+        run: dotnet test --solution Treetop.slnx -c Release
+      - name: Build MSI
+        run: dotnet build installer/Treetop.Installer -c Release -p:Version=${{ env.VERSION }} -p:InstallKitBuildOnBuild=true
+      - name: Collect MSI
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp installer/Treetop.Installer/bin/installer/Release/*.msi "dist/Treetop-${VERSION}-x64.msi"
+      - name: Install and uninstall it
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $msi = (Get-Item dist/*.msi).FullName
+          .github/scripts/installer-test.ps1 install $msi
+          .github/scripts/installer-test.ps1 uninstall $msi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [version, windows]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PREV: ${{ needs.version.outputs.prev }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Release notes
+        run: |
+          python3 otter-kit/scripts/release_notes.py "$VERSION" "$PREV" \
+            "Treetop {version} for Windows. Your setup and your versions stay where they are when you update." \
+            "The Windows installer is unsigned, so Windows SmartScreen will warn on first run." > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      - name: Publish release
+        run: |
+          gh release create "v$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Treetop $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            $([[ "$VERSION" == 0.* ]] && echo --prerelease)

@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Microsoft.Win32;
+using OtterKit;
 using OtterKit.App;
 using static Treetop.Look;
 
@@ -68,9 +70,50 @@ internal sealed partial class MainWindow
             Card(Column(10,
                 Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", setup.Folder, v => setup.Folder = v, 420)),
                 Field(Texts.T("Language", "Sprache"), language),
-                Field(Texts.T("Appearance", "Aussehen"), theme))),
+                Field(Texts.T("Appearance", "Aussehen"), theme),
+                AtSignIn())),
             Sharing(),
+            NewVersions(),
             new MadeByOtters(Kit()));
+    }
+
+    private static Control AtSignIn()
+    {
+        var box = new CheckBox { Name = "AtSignIn", Content = Texts.T("Start with the computer", "Mit dem Computer starten") };
+        if (!OperatingSystem.IsWindows())
+        {
+            box.IsVisible = false;
+            return box;
+        }
+        using (var run = Registry.CurrentUser.OpenSubKey(RunKey))
+            box.IsChecked = run?.GetValue(Own) is not null;
+        box.IsCheckedChanged += (_, _) =>
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+            using var run = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (box.IsChecked == true)
+                run.SetValue(Own, AppStart.Command(alwaysQuoted: true));
+            else
+                run.DeleteValue(Own, throwOnMissingValue: false);
+        };
+        return box;
+    }
+
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    private Control NewVersions()
+    {
+        if (_updates is null)
+            return new Panel();
+        return Card(Column(8, Heading("Updates", 15), new UpdateSetting(_updates, Kit(),
+            (text, on, set) =>
+            {
+                var box = new CheckBox { Name = "LookForVersions", Content = text, IsChecked = on };
+                box.IsCheckedChanged += (_, _) => set(box.IsChecked == true);
+                return box;
+            },
+            (name, text, click) => Button(name, text, click))));
     }
 
     private static readonly FilePickerFileType SetupType = new("Treetop") { Patterns = ["*.treetop.json", "*.json"] };
