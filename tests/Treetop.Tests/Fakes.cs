@@ -20,7 +20,11 @@ internal sealed class FakeSource : IBuildSource
     {
         if (Breaks is not null)
             throw Breaks;
-        File.WriteAllText(Path.Combine(folder, "Server.exe"), run.ToString());
+        foreach (var program in new[] { "Server", "Worker", "Client" })
+        {
+            Directory.CreateDirectory(Path.Combine(folder, program));
+            File.WriteAllText(Path.Combine(folder, program, program + ".exe"), run.ToString());
+        }
         return Task.CompletedTask;
     }
 }
@@ -37,9 +41,37 @@ internal sealed class FakeAccess(IBuildSource source) : IAccess
 }
 
 /// <summary>A workbench with rules and steps, whose folders are in a place of their own.</summary>
+/// <summary>Programs that only pretend to run.</summary>
+internal sealed class FakeProcesses : IProcesses
+{
+    private int _next = 100;
+    public List<string> Log { get; } = [];
+    public HashSet<int> Running { get; } = [];
+    public HashSet<string> Stubborn { get; } = [];
+
+    public Started Start(Step step, string path)
+    {
+        Log.Add("start " + step.Name);
+        Running.Add(++_next);
+        return new() { Step = step.Name, Id = _next, Process = step.Name, Shows = step.Shows, AsAdmin = step.AsAdmin };
+    }
+
+    public bool Alive(Started program) => Running.Contains(program.Id);
+
+    public Task Stop(Started program, bool hard)
+    {
+        Log.Add((hard ? "end " : "stop ") + program.Step);
+        if (hard || !Stubborn.Contains(program.Step))
+            Running.Remove(program.Id);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> PortOpen(int port) => Task.FromResult(true);
+}
+
 internal static class Samples
 {
-    public static Workbench Workbench(FakeSource? source = null) => new(new Setup
+    public static Workbench Workbench(FakeSource? source = null, FakeProcesses? processes = null) => new(new Setup
     {
         Folder = Directory.CreateTempSubdirectory("treetop-").FullName,
         Rules =
@@ -50,9 +82,9 @@ internal static class Samples
         Steps =
         [
             new() { Name = "Server", Program = @"Server\Server.exe", Wait = Wait.Port, WaitFor = 8080, AsAdmin = true },
-            new() { Name = "Worker", Program = @"Worker\Worker.exe", Wait = Wait.Seconds, WaitFor = 5 },
+            new() { Name = "Worker", Program = @"Worker\Worker.exe" },
             new() { Name = "Client", Program = @"Client\Client.exe", Shows = Shows.Window },
         ],
-    })
-    { Source = source ?? new FakeSource() };
+    }, processes ?? new FakeProcesses())
+    { Patience = TimeSpan.FromMilliseconds(200), Source = source ?? new FakeSource() };
 }

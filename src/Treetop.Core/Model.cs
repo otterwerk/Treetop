@@ -37,6 +37,7 @@ public sealed class Step
 {
     public string Name { get; set; } = "";
     public string Program { get; set; } = "";
+    public string Arguments { get; set; } = "";
     public Shows Shows { get; set; }
     public Wait Wait { get; set; }
     /// <summary>The seconds or the port, depending on <see cref="Wait"/>.</summary>
@@ -56,4 +57,8 @@ public sealed class Setup
     public List<Rule> Rules { get; set; } = [];
     public List<Step> Steps { get; set; } = [];
     public List<Build> Builds { get; set; } = [];
+    /// <summary>The build that was started, and its programs.</summary>
+    public string RunningLine { get; set; } = "";
+    public string RunningName { get; set; } = "";
+    public List<Started> Programs { get; set; } = [];
 }

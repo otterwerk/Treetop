@@ -57,7 +57,7 @@ internal sealed partial class MainWindow
             var wait = Choice("Wait" + i, [Texts.T("Do not wait", "Nicht warten"), Texts.T("Wait seconds", "Sekunden warten"), Texts.T("Wait for port", "Auf Port warten")],
                 (int)step.Wait, v => { step.Wait = (Wait)v; Number(); _bench.Edited(); }, 160);
             Number();
-            var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator", "Als Administrator"), IsChecked = step.AsAdmin };
+            var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator (Windows asks at start and stop)", "Als Administrator (Windows fragt bei Start und Ende)"), IsChecked = step.AsAdmin };
             admin.IsCheckedChanged += (_, _) => { step.AsAdmin = admin.IsChecked == true; _bench.Edited(); };
             var up = Button("Up" + i, "↑", () => { _bench.MoveUp(step); Draw(); }).Say(Texts.T("Move up", "Nach oben"));
             up.IsEnabled = i > 0;
@@ -70,6 +70,7 @@ internal sealed partial class MainWindow
             [
                 Field("Name", Input("Name" + i, step.Name, v => step.Name = v, 110)),
                 Field(Texts.T("Program in the version's folder", "Programm im Ordner der Version"), Input("Program" + i, step.Program, v => step.Program = v, 210)),
+                Field(Texts.T("Arguments", "Argumente"), Input("Arguments" + i, step.Arguments, v => step.Arguments = v, 140)),
                 Field(Texts.T("Shows as", "Läuft als"), shows),
                 Field(Texts.T("Then", "Danach"), wait),
                 numberField,

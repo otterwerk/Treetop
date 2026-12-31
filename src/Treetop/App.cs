@@ -20,7 +20,7 @@ internal sealed class App : Application
             var store = new Store(Program.DataFolder);
             var setup = store.Load();
             Texts.Use(setup.Language);
-            var bench = new Workbench(setup);
+            var bench = new Workbench(setup, new Processes(Environment.ProcessPath!));
             bench.Look();
             bench.Changed += () => store.Save(setup);
             bench.Edit += () => store.Save(setup);
@@ -29,6 +29,9 @@ internal sealed class App : Application
             var clock = new DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
             clock.Tick += async (_, _) => await bench.Check();
             clock.Start();
+            var watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            watch.Tick += (_, _) => bench.Watch();
+            watch.Start();
             window.Opened += async (_, _) => await window.Reconnect();
         }
         base.OnFrameworkInitializationCompleted();
