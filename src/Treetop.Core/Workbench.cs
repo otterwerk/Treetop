@@ -1,10 +1,9 @@
 namespace Treetop.Core;
 
 /// <summary>
-/// The builds on this PC and what can be done with them. It is used from one thread only, the window's. Starting and
-/// stopping only pretend for now.
+/// The builds on this PC and what can be done with them. It is used from one thread only, the window's.
 /// </summary>
-public sealed class Workbench(Setup setup)
+public sealed class Workbench(Setup setup, IProcesses processes)
 {
     private readonly SemaphoreSlim _oneAtATime = new(1);
     private readonly Dictionary<Build, CancellationTokenSource> _loading = [];
@@ -19,7 +18,21 @@ public sealed class Workbench(Setup setup)
     public IBuildSource? Source { get; set; }
 
     /// <summary>Only one build runs at a time, because all of them use the same ports.</summary>
-    public Build? Running { get; private set; }
+    public Build? Running => Builds.FirstOrDefault(b => b.Line == Setup.RunningLine && b.Name == Setup.RunningName);
+
+    /// <summary>Starting or stopping is under way.</summary>
+    public bool Busy { get; private set; }
+
+    public bool IsAlive(Step step) => Setup.Programs.Any(p => p.Step == step.Name && processes.Alive(p));
+
+    /// <summary>Programs that did not end when asked to.</summary>
+    public bool Stuck { get; private set; }
+
+    /// <summary>How long a program gets to end, and a port to open.</summary>
+    public TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(20);
+    public TimeSpan PortPatience { get; set; } = TimeSpan.FromMinutes(2);
+
+    private CancellationTokenSource? _starting;
 
     /// <summary>What went wrong last, in the app's language.</summary>
     public string? Problem { get; private set; }
@@ -42,18 +55,135 @@ public sealed class Workbench(Setup setup)
         Changed?.Invoke();
     }
 
-    public void Start(Build build)
+    /// <summary>Stops what runs and starts the programs of <paramref name="build"/> from top to bottom.</summary>
+    public async Task Start(Build build)
     {
-        if (build.State != State.Ready || Steps.Count == 0)
+        if (Busy || build.State != State.Ready || Steps.Count == 0)
             return;
-        Running = build;
+        if (Running is not null && !await Stop())
+            return;
+        var folder = FolderOf(build);
+        var steps = Steps.Where(s => s.Program.Trim().Length > 0).ToList();
+        var missing = steps.FirstOrDefault(s => !File.Exists(ProgramOf(folder, s)));
+        if (steps.Count == 0 || missing is not null)
+        {
+            Problem = missing is null
+                ? Texts.T("Add your programs under Start order first.", "Trage zuerst deine Programme unter Startreihenfolge ein.")
+                : Texts.T($"{build.Name} has no {missing.Program}.", $"{build.Name} hat kein {missing.Program}.");
+            Changed?.Invoke();
+            return;
+        }
+        (Busy, Problem, Stuck) = (true, null, false);
+        (Setup.RunningLine, Setup.RunningName) = (build.Line, build.Name);
+        Setup.Programs.Clear();
+        _starting = new();
+        Changed?.Invoke();
+        try
+        {
+            foreach (var step in steps)
+            {
+                Setup.Programs.Add(processes.Start(step, ProgramOf(folder, step)));
+                Changed?.Invoke();
+                await WaitFor(step, Setup.Programs[^1], _starting.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Problem = e.Message;
+        }
+        finally
+        {
+            Busy = false;
+            Forget();
+            Changed?.Invoke();
+        }
+    }
+
+    private static string ProgramOf(string folder, Step step) =>
+        Path.Combine(folder, step.Program.Trim().Replace('\\', Path.DirectorySeparatorChar));
+
+    private async Task WaitFor(Step step, Started program, CancellationToken stop)
+    {
+        if (step.Wait == Wait.Seconds)
+            await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(step.WaitFor, 0, 600)), stop);
+        if (step.Wait != Wait.Port)
+            return;
+        var until = DateTime.UtcNow + PortPatience;
+        while (!await processes.PortOpen(step.WaitFor))
+        {
+            stop.ThrowIfCancellationRequested();
+            if (!processes.Alive(program))
+                throw new IOException(Texts.T($"{step.Name} ended before port {step.WaitFor} opened.", $"{step.Name} wurde beendet, bevor Port {step.WaitFor} offen war."));
+            if (DateTime.UtcNow > until)
+                throw new IOException(Texts.T($"Port {step.WaitFor} of {step.Name} didn't open.", $"Port {step.WaitFor} von {step.Name} ging nicht auf."));
+            await Task.Delay(500, stop);
+        }
+    }
+
+    /// <summary>Ends the programs from bottom to top. False when one is still running.</summary>
+    public async Task<bool> Stop(bool hard = false)
+    {
+        // Stopping while a start waits ends the start first.
+        _starting?.Cancel();
+        (Problem, Stuck) = (null, false);
+        var wasBusy = Busy;
+        Busy = true;
+        Changed?.Invoke();
+        try
+        {
+            foreach (var program in Enumerable.Reverse(Setup.Programs.ToList()))
+            {
+                if (!processes.Alive(program))
+                    continue;
+                try
+                {
+                    await processes.Stop(program, hard);
+                }
+                catch (System.ComponentModel.Win32Exception e)
+                {
+                    // Such as a "no" to the question of Windows.
+                    Problem = $"{program.Step}: {e.Message}";
+                }
+                var until = DateTime.UtcNow + Patience;
+                while (processes.Alive(program) && DateTime.UtcNow < until)
+                    await Task.Delay(100);
+                if (processes.Alive(program))
+                {
+                    Problem ??= Texts.T($"{program.Step} is still running.", $"{program.Step} läuft noch.");
+                    Stuck = true;
+                    return false;
+                }
+            }
+            return true;
+        }
+        finally
+        {
+            Busy = wasBusy && _starting is { IsCancellationRequested: false };
+            Forget();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Sees whether programs have ended on their own. Draws again when something changed.</summary>
+    public void Watch()
+    {
+        if (Busy || Setup.Programs.Count == 0)
+            return;
+        var alive = Setup.Programs.Count(processes.Alive);
+        if (alive == Setup.Programs.Count)
+            return;
+        Forget();
         Changed?.Invoke();
     }
 
-    public void Stop()
+    private void Forget()
     {
-        Running = null;
-        Changed?.Invoke();
+        Setup.Programs.RemoveAll(p => !processes.Alive(p));
+        if (Setup.Programs.Count == 0 && !Busy)
+            (Setup.RunningLine, Setup.RunningName, Stuck) = ("", "", false);
     }
 
     /// <summary>Looks for new runs of every rule and downloads those that are wanted.</summary>

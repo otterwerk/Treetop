@@ -6,8 +6,9 @@ public sealed class WorkbenchTests
 {
     private readonly FakeSource _source = new();
     private readonly Workbench _bench;
+    private readonly FakeProcesses _processes = new();
 
-    public WorkbenchTests() => _bench = Samples.Workbench(_source);
+    public WorkbenchTests() => _bench = Samples.Workbench(_source, _processes);
 
     private Build Build(string name) => _bench.Builds.Single(b => b.Name == name);
 
@@ -17,20 +18,20 @@ public sealed class WorkbenchTests
         await _bench.Check();
         Assert.Equal(["4.2.7", "4.2.6", "20261230.3", "20261229.1"], _bench.Builds.Select(b => b.Name));
         Assert.All(_bench.Builds, b => Assert.Equal(State.Ready, b.State));
-        Assert.True(File.Exists(Path.Combine(_bench.FolderOf(Build("4.2.7")), "Server.exe")));
+        Assert.True(File.Exists(Path.Combine(_bench.FolderOf(Build("4.2.7")), "Server", "Server.exe")));
     }
 
     [Fact]
     public async Task A_newer_build_pushes_out_the_oldest_but_not_the_running_one()
     {
         await _bench.Check();
-        _bench.Start(Build("4.2.6"));
+        await _bench.Start(Build("4.2.6"));
         _source.Runs["4.2"].Insert(0, (9, "4.2.8"));
         await _bench.Check();
         Assert.Equal(State.Ready, Build("4.2.8").State);
         Assert.Equal(State.Ready, Build("4.2.6").State);
 
-        _bench.Stop();
+        await _bench.Stop();
         _source.Runs["4.2"].Insert(0, (10, "4.2.9"));
         await _bench.Check();
         Assert.Equal(State.NotHere, Build("4.2.6").State);
@@ -67,6 +68,72 @@ public sealed class WorkbenchTests
         await _bench.Check();
         Assert.All(_bench.Builds, b => Assert.Equal(State.NotHere, b.State));
         Assert.Empty(Directory.EnumerateDirectories(Path.Combine(_bench.Setup.Folder, "4.2")));
+    }
+
+    [Fact]
+    public async Task Switching_stops_from_bottom_to_top_and_starts_from_top_to_bottom()
+    {
+        await _bench.Check();
+        await _bench.Start(Build("4.2.7"));
+        await _bench.Start(Build("4.2.6"));
+        Assert.Equal(["start Server", "start Worker", "start Client", "stop Client", "stop Worker", "stop Server", "start Server", "start Worker", "start Client"], _processes.Log);
+        Assert.Equal("4.2.6", _bench.Running?.Name);
+    }
+
+    [Fact]
+    public async Task A_program_that_does_not_end_keeps_the_others_below_it_stopped_and_can_be_ended()
+    {
+        await _bench.Check();
+        await _bench.Start(Build("4.2.7"));
+        _processes.Stubborn.Add("Worker");
+        await _bench.Start(Build("4.2.6"));
+        Assert.Equal("4.2.7", _bench.Running?.Name);
+        Assert.True(_bench.Stuck);
+        Assert.True(await _bench.Stop(hard: true));
+        Assert.Null(_bench.Running);
+    }
+
+    [Fact]
+    public async Task Programs_that_end_on_their_own_are_noticed()
+    {
+        await _bench.Check();
+        await _bench.Start(Build("4.2.7"));
+        _processes.Running.Clear();
+        _bench.Watch();
+        Assert.Null(_bench.Running);
+    }
+
+    [Fact]
+    public async Task A_build_without_the_program_is_not_started()
+    {
+        await _bench.Check();
+        _bench.Steps[0].Program = "Missing.exe";
+        await _bench.Start(Build("4.2.7"));
+        Assert.Null(_bench.Running);
+        Assert.Contains("Missing.exe", _bench.Problem);
+    }
+
+    [Fact]
+    public async Task Ctrl_C_ends_a_command_line_on_Windows()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Skip("Windows only");
+        var processes = new Processes(Path.Combine(AppContext.BaseDirectory, "Treetop.exe"));
+        var ping = new Step { Name = "Ping", Arguments = "-t 127.0.0.1" };
+        var started = processes.Start(ping, Path.Combine(Environment.SystemDirectory, "ping.exe"));
+        try
+        {
+            await Task.Delay(2000);
+            Assert.True(processes.Alive(started));
+            await processes.Stop(started, hard: false);
+            for (var i = 0; i < 100 && processes.Alive(started); i++)
+                await Task.Delay(100);
+            Assert.False(processes.Alive(started));
+        }
+        finally
+        {
+            await processes.Stop(started, hard: true);
+        }
     }
 
     [Fact]
