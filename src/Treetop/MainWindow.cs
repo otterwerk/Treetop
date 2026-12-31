@@ -1,0 +1,112 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using static Treetop.Look;
+
+namespace Treetop;
+
+internal enum Page { Versions, Rules, Steps, Setup }
+
+internal sealed partial class MainWindow : Window
+{
+    private readonly Workbench _bench;
+    private readonly StackPanel _nav = new() { Spacing = 4 };
+    private readonly ContentControl _page = new();
+    private readonly ScrollViewer _scroll;
+    private readonly Image _otter = Picture("buildegard-stand", 150);
+    private Page _shown;
+    /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
+    private Build? _deleting;
+
+    public MainWindow(Workbench bench)
+    {
+        _bench = bench;
+        Title = "Treetop";
+        (Width, Height, MinWidth, MinHeight) = (1040, 700, 860, 560);
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
+        this.Paint(BackgroundProperty, "Page");
+
+        var side = new DockPanel { Width = 190, Margin = new(10, 12) };
+        DockPanel.SetDock(_nav, Dock.Top);
+        _otter.VerticalAlignment = VerticalAlignment.Bottom;
+        side.Children.AddRange([_nav, _otter]);
+        var nav = new Border { Child = side }.Paint(Border.BackgroundProperty, "Nav");
+
+        _scroll = new ScrollViewer { Content = _page, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        DockPanel.SetDock(nav, Dock.Left);
+        var body = new DockPanel { Children = { nav, _scroll } };
+        var brand = Row(9, Picture("treetop-mark", 22), Heading("Treetop", 14));
+        brand.Margin = new(14, 0);
+        brand.VerticalAlignment = VerticalAlignment.Center;
+        var (bar, inside) = TitleBar.Add(this, body, brand);
+        bar.Paint(Border.BackgroundProperty, "Bg");
+        inside.Paint(Panel.BackgroundProperty, "Page");
+
+        _bench.Changed += Draw;
+        Closed += (_, _) => _bench.Changed -= Draw;
+        Draw();
+    }
+
+    private static Image Picture(string name, double height) =>
+        new() { Source = new Bitmap(AssetLoader.Open(new Uri($"avares://Treetop/Assets/{name}.png"))), Height = height };
+
+    private void Show(Page page)
+    {
+        (_shown, _deleting) = (page, null);
+        Draw();
+        _scroll.Offset = default;
+    }
+
+    private void Draw()
+    {
+        _nav.Children.Clear();
+        foreach (var (page, text) in new[]
+        {
+            (Page.Versions, Texts.T("Versions", "Versionen")),
+            (Page.Rules, Texts.T("Auto download", "Automatisch laden")),
+            (Page.Steps, Texts.T("Start order", "Startreihenfolge")),
+            (Page.Setup, Texts.T("Settings", "Einstellungen")),
+        })
+        {
+            var on = page == _shown;
+            var button = Button("Nav" + page, text, () => Show(page));
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.BorderThickness = new(0);
+            if (on)
+                button.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
+            else
+            {
+                button.Background = Brushes.Transparent;
+                button.Paint(ForegroundProperty, "NavInk");
+            }
+            button.FontWeight = on ? FontWeight.Medium : FontWeight.Normal;
+            _nav.Children.Add(button);
+        }
+        var content = _shown switch
+        {
+            Page.Versions => Versions(),
+            Page.Rules => Rules(),
+            Page.Steps => Steps(),
+            _ => Setup(),
+        };
+        content.Margin = new(24, 20);
+        _page.Content = content;
+    }
+
+    /// <summary>The heading of a page, one line under it and what stands on the right.</summary>
+    private static DockPanel Head(string title, string line, Control? right = null)
+    {
+        var head = new DockPanel { Margin = new(0, 0, 0, 6) };
+        if (right is not null)
+        {
+            DockPanel.SetDock(right, Dock.Right);
+            head.Children.Add(right);
+        }
+        head.Children.Add(Column(4, Heading(title, 22), Label(line, 14, color: "Dim")));
+        return head;
+    }
+}

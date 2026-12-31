@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/otter-kit/">
+    <Project Path="otter-kit/OtterKit.Ui/OtterKit.Ui.csproj" />
+    <Project Path="otter-kit/OtterKit/OtterKit.csproj" />
+  </Folder>
+  <Project Path="src/Treetop.Core/Treetop.Core.csproj" />
+  <Project Path="src/Treetop/Treetop.csproj" />
+  <Project Path="tests/Treetop.Tests/Treetop.Tests.csproj" />
+</Solution>

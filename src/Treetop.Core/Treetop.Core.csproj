@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\otter-kit\OtterKit\OtterKit.csproj" />
+  </ItemGroup>
+</Project>

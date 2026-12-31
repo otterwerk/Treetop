@@ -1,0 +1,6 @@
+like helpmut
+color f #bfa27c
+color s #97794f
+color l #f3e8d6
+color c #7b5bc4
+color y #7b5bc4

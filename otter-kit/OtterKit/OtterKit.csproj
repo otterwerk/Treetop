@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>What the helper apps share without a window: the otters and app mechanics.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Otters\*.txt" LogicalName="otter.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Icons\*.txt.gz" LogicalName="icons.%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="OtterKit.Tests" />
+  </ItemGroup>
+</Project>
