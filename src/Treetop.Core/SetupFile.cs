@@ -15,17 +15,30 @@ public sealed class SetupFile
     public List<Step> Steps { get; set; } = [];
 
     public List<Change> Changes { get; set; } = [];
+    public Dictionary<string, LineSettings> Lines { get; set; } = [];
 
     public static string Write(Setup setup) => JsonSerializer.Serialize(new SetupFile
     {
         Rules = setup.Rules,
         Steps = setup.Steps,
-        // Scripts are files on your computer, and values only go along where you said so.
-        Changes = [.. setup.Changes.Where(c => c.Kind != ChangeKind.Script).Select(c => new Change
+        Changes = Share(setup.Changes),
+        Lines = setup.Lines.ToDictionary(l => l.Key, l => new LineSettings
         {
-            Kind = c.Kind, On = c.On, Line = c.Line, Target = c.Target, Key = c.Key, Value = c.ShareValue ? c.Value : "", ShareValue = c.ShareValue,
-        })],
+            Steps = l.Value.Steps,
+            Changes = new() { Own = Share(l.Value.Changes.Own), Off = l.Value.Changes.Off },
+        }),
     }, Json);
+
+    /// <summary>Scripts are files on your computer, and values only go along where you said so.</summary>
+    private static List<Change> Share(List<Change> changes) =>
+        [.. changes.Where(c => c.Kind != ChangeKind.Script).Select(c => new Change
+        {
+            Id = c.Id, Before = c.Before, Kind = c.Kind, On = c.On, Target = c.Target, Key = c.Key, Value = c.ShareValue ? c.Value : "", ShareValue = c.ShareValue,
+        })];
+
+    private static bool Whole(Change? c) => c is { Id: not null, Before: not null, Target: not null, Key: not null, Value: not null } && c.Kind != ChangeKind.Script;
+
+    private static bool Whole(Step? s) => s is { Id: not null, Before: not null, Name: not null, Program: not null, Arguments: not null };
 
     /// <summary>Null when the text is not a setup file.</summary>
     public static SetupFile? Read(string text)
@@ -34,10 +47,11 @@ public sealed class SetupFile
         {
             using var document = JsonDocument.Parse(text);
             return document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("Treetop", out _)
-                ? document.Deserialize<SetupFile>(Json) is { Rules: not null, Steps: not null, Changes: not null } file
+                ? document.Deserialize<SetupFile>(Json) is { Rules: not null, Steps: not null, Changes: not null, Lines: not null } file
                     && file.Rules.All(r => r is { Folder: not null, Pipeline: not null, Branch: not null, Tag: not null, Artifact: not null })
-                    && file.Changes.All(c => c is { Line: not null, Target: not null, Key: not null, Value: not null } && c.Kind != ChangeKind.Script)
-                    && file.Steps.All(s => s is { Name: not null, Program: not null, Arguments: not null }) ? file : null
+                    && file.Changes.All(Whole) && file.Steps.All(Whole)
+                    && file.Lines.Values.All(l => l is { Steps: { Own: not null, Off: not null }, Changes: { Own: not null, Off: not null } }
+                        && l.Steps.Own.All(Whole) && l.Changes.Own.All(Whole)) ? file : null
                 : null;
         }
         catch (JsonException)

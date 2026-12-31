@@ -9,12 +9,12 @@ namespace Treetop.Core;
 public enum ChangeKind { JsonValue, Text, Registry, Script }
 
 /// <summary>One thing that is set before a version starts.</summary>
-public sealed class Change
+public sealed class Change : IItem
 {
+    public string Id { get; set; } = Items.NewId();
+    public string Before { get; set; } = "";
     public ChangeKind Kind { get; set; }
     public bool On { get; set; } = true;
-    /// <summary>The release line it is for, or empty for every version.</summary>
-    public string Line { get; set; } = "";
     /// <summary>
     /// A file (inside the version's folder, or a full path such as %ProgramData%\…), a registry key such as
     /// HKLM\SOFTWARE\…, or a script.
@@ -36,7 +36,7 @@ public static class Changes
     /// <summary>The changes for one version, with everything filled in and paths made full.</summary>
     public static List<Change> For(IEnumerable<Change> all, string folder, string line, string version) =>
     [
-        .. all.Where(c => c.On && c.Target.Trim().Length > 0 && (c.Line.Trim().Length == 0 || c.Line.Trim() == line)).Select(c =>
+        .. all.Where(c => c.On && c.Target.Trim().Length > 0).Select(c =>
         {
             var target = Fill(c.Target.Trim(), folder, line, version);
             if (c.Kind != ChangeKind.Registry)

@@ -62,10 +62,15 @@ internal sealed partial class MainWindow
         var page = Column(10, Head(Texts.T("Start order", "Startreihenfolge"),
             Texts.T("Started from top to bottom, stopped from bottom to top. Command lines get Ctrl+C.",
                 "Gestartet von oben nach unten, beendet von unten nach oben. Konsolen bekommen Strg+C.")));
-        var at = 0;
-        foreach (var step in _bench.Steps)
+        page.Children.Add(LineTabs());
+        foreach (var (item, origin, i) in Rows(_bench.Steps, _bench.StepsOf))
         {
-            var i = at++;
+            var step = item;
+            if (origin is Origin.Default or Origin.Off && _line.Length > 0)
+            {
+                page.Children.Add(Inherited(step, origin, i, step.Name, step.Program));
+                continue;
+            }
             var shows = Choice("Shows" + i, [Texts.T("Command line", "Konsole"), Texts.T("Window", "Fenster")], (int)step.Shows, v => { step.Shows = (Shows)v; _bench.Edited(); }, 130);
             var number = Input("WaitFor" + i, step.WaitFor.ToString(), v => step.WaitFor = int.TryParse(v, out var n) ? n : 0, 70);
             var numberField = Field("", number);
@@ -75,9 +80,7 @@ internal sealed partial class MainWindow
             Number();
             var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator (Windows asks at start and stop)", "Als Administrator (Windows fragt bei Start und Ende)"), IsChecked = step.AsAdmin };
             admin.IsCheckedChanged += (_, _) => { step.AsAdmin = admin.IsChecked == true; _bench.Edited(); };
-            var up = Button("Up" + i, "↑", () => { _bench.MoveUp(step); Draw(); }).Say(Texts.T("Move up", "Nach oben"));
-            up.IsEnabled = i > 0;
-            var buttons = Row(6, up, Button("RemoveStep" + i, Texts.T("Remove", "Entfernen"), () => { _bench.Remove(step); Draw(); }));
+            var buttons = ItemButtons(step, origin, i, "Step", () => _bench.MoveUp(step), () => _bench.Remove(step));
             var bottom = new DockPanel();
             DockPanel.SetDock(buttons, Dock.Right);
             bottom.Children.AddRange([buttons, admin]);
@@ -91,9 +94,10 @@ internal sealed partial class MainWindow
                 Field(Texts.T("Then", "Danach"), wait),
                 numberField,
             ]);
-            page.Children.Add(Card(Column(10, fields, bottom)));
+            page.Children.Add(Card(Column(10, Marked(origin, fields), bottom)));
         }
-        page.Children.Add(Left(Button("AddStep", Texts.T("Add step", "Schritt hinzufügen"), () => { _bench.Add(new Step()); Draw(); })));
+        page.Children.Add(Left(Button("AddStep", _line.Length == 0 ? Texts.T("Add step", "Schritt hinzufügen") : Texts.T($"Add step for {_line} only", $"Schritt nur für {_line}"),
+            () => { if (_line.Length == 0) _bench.Add(new Step()); else _bench.AddFor(_line, new Step()); Draw(); })));
         return page;
     }
 

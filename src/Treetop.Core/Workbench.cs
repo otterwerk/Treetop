@@ -55,15 +55,116 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         Changed?.Invoke();
     }
 
+    /// <summary>The release lines: the rules' folders and whatever builds are there.</summary>
+    public List<string> Lines =>
+        [.. Rules.Select(r => r.Folder).Concat(Builds.Select(b => b.Line)).Where(l => Folders.Safe(l) is not null).Distinct()];
+
+    public LineSettings? Differences(string line) => Setup.Lines.GetValueOrDefault(line);
+
+    public List<(Step Item, Origin Origin)> StepsOf(string line) => Items.Of(Steps, Differences(line)?.Steps);
+
+    public List<(Change Item, Origin Origin)> ChangesOf(string line) => Items.Of(Setup.Changes, Differences(line)?.Changes);
+
+    private LineSettings Line(string line) => Setup.Lines.TryGetValue(line, out var found) ? found : Setup.Lines[line] = new();
+
+    private static Differences<T> Part<T>(LineSettings line) where T : class, IItem =>
+        (Differences<T>)(typeof(T) == typeof(Step) ? (object)line.Steps : line.Changes);
+
+    private List<T> Default<T>() where T : class, IItem => (List<T>)(typeof(T) == typeof(Step) ? (object)Steps : Setup.Changes);
+
+    /// <summary>Gives a line its own copy of a default item, to be changed.</summary>
+    public void ChangeFor<T>(string line, T item) where T : class, IItem
+    {
+        var part = Part<T>(Line(line));
+        part.Off.Remove(item.Id);
+        if (part.Own.All(o => o.Id != item.Id))
+            part.Own.Add(Copy(item));
+        Changed?.Invoke();
+    }
+
+    public void OffFor<T>(string line, T item) where T : class, IItem
+    {
+        var part = Part<T>(Line(line));
+        part.Own.RemoveAll(o => o.Id == item.Id);
+        if (!part.Off.Contains(item.Id))
+            part.Off.Add(item.Id);
+        Changed?.Invoke();
+    }
+
+    public void AddFor<T>(string line, T item) where T : class, IItem
+    {
+        Part<T>(Line(line)).Own.Add(item);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Back to the default for a changed or switched off item; an item only this line has is removed.</summary>
+    public void UseDefault<T>(string line, T item) where T : class, IItem
+    {
+        if (Differences(line) is not { } settings)
+            return;
+        var part = Part<T>(settings);
+        part.Own.RemoveAll(o => o.Id == item.Id);
+        part.Off.Remove(item.Id);
+        if (!settings.Any)
+            Setup.Lines.Remove(line);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Moves an item only this line has one place up.</summary>
+    public void MoveUpFor<T>(string line, T item) where T : class, IItem
+    {
+        if (Differences(line) is not { } settings)
+            return;
+        var part = Part<T>(settings);
+        var all = Items.Of(Default<T>(), part);
+        var at = all.FindIndex(x => x.Item == item);
+        if (at <= 0)
+            return;
+        var above = all[at - 1];
+        part.Own.Remove(item);
+        if (above.Origin == Origin.Added)
+        {
+            item.Before = above.Item.Before;
+            part.Own.Insert(part.Own.IndexOf(above.Item), item);
+        }
+        else
+        {
+            // In front of a default item, after what is already there.
+            item.Before = above.Item.Id;
+            part.Own.Add(item);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>A default item is gone, so no line can differ on it any more.</summary>
+    private void Dropped<T>(T item, T? next) where T : class, IItem
+    {
+        foreach (var (name, settings) in Setup.Lines.ToList())
+        {
+            var part = Part<T>(settings);
+            part.Own.RemoveAll(o => o.Id == item.Id);
+            part.Off.Remove(item.Id);
+            foreach (var added in part.Own.Where(o => o.Before == item.Id))
+                added.Before = next?.Id ?? "";
+            if (!settings.Any)
+                Setup.Lines.Remove(name);
+        }
+    }
+
+    private static T Copy<T>(T item) => System.Text.Json.JsonSerializer.Deserialize<T>(System.Text.Json.JsonSerializer.Serialize(item))!;
+
     /// <summary>Stops what runs and starts the programs of <paramref name="build"/> from top to bottom.</summary>
     public async Task Start(Build build)
     {
-        if (Busy || build.State != State.Ready || Steps.Count == 0)
+        if (Busy || build.State != State.Ready)
+            return;
+        var mine = StepsOf(build.Line).Where(s => s.Origin != Origin.Off).Select(s => s.Item).ToList();
+        if (mine.Count == 0)
             return;
         if (Running is not null && !await Stop())
             return;
         var folder = FolderOf(build);
-        var steps = Steps.Where(s => s.Program.Trim().Length > 0).ToList();
+        var steps = mine.Where(s => s.Program.Trim().Length > 0).ToList();
         // A setup file may come from somebody else, so only programs inside the build are started.
         var outside = steps.FirstOrDefault(s => !Path.GetFullPath(ProgramOf(folder, s)).StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         if (outside is not null)
@@ -123,7 +224,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     private async Task MakeChanges(Build build, string folder, CancellationToken stop)
     {
         var admin = new List<Change>();
-        foreach (var change in Changes.For(Setup.Changes, folder, build.Line, build.Name))
+        foreach (var change in Changes.For(ChangesOf(build.Line).Where(c => c.Origin != Origin.Off).Select(c => c.Item), folder, build.Line, build.Name))
         {
             stop.ThrowIfCancellationRequested();
             if (change.Kind == ChangeKind.Script)
@@ -371,15 +472,24 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         Setup.Rules = file.Rules;
         Setup.Steps = file.Steps;
         // Changes from somebody else stay off until you have looked at them.
-        foreach (var change in file.Changes)
+        foreach (var change in file.Changes.Concat(file.Lines.Values.SelectMany(l => l.Changes.Own)))
             change.On = false;
         Setup.Changes = file.Changes;
+        Setup.Lines = file.Lines;
         Changed?.Invoke();
     }
 
     public void Add(Change change) { Setup.Changes.Add(change); Changed?.Invoke(); }
 
-    public void Remove(Change change) { Setup.Changes.Remove(change); Changed?.Invoke(); }
+    public void Remove(Change change)
+    {
+        var at = Setup.Changes.IndexOf(change);
+        if (at < 0)
+            return;
+        Setup.Changes.RemoveAt(at);
+        Dropped(change, Setup.Changes.ElementAtOrDefault(at));
+        Changed?.Invoke();
+    }
 
     public void MoveUp(Step step)
     {
@@ -393,7 +503,15 @@ public sealed class Workbench(Setup setup, IProcesses processes)
 
     public void Add(Step step) { Steps.Add(step); Changed?.Invoke(); }
 
-    public void Remove(Step step) { Steps.Remove(step); Changed?.Invoke(); }
+    public void Remove(Step step)
+    {
+        var at = Steps.IndexOf(step);
+        if (at < 0)
+            return;
+        Steps.RemoveAt(at);
+        Dropped(step, Steps.ElementAtOrDefault(at));
+        Changed?.Invoke();
+    }
 
     public void Add(Rule rule) { Rules.Add(rule); Changed?.Invoke(); }
 
