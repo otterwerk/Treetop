@@ -19,16 +19,20 @@ public sealed class WindowTests
 {
     private static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
 
-    private static Task On(Action<MainWindow, Workbench> test, Language language = Language.English) => Session.Dispatch(() =>
+    private static Task On(Func<MainWindow, Workbench, Task> test, Language language = Language.English, bool connected = true) => Session.Dispatch(async () =>
     {
         Texts.Use(language);
         var bench = Samples.Workbench();
-        var window = new MainWindow(bench);
+        var access = new FakeAccess(bench.Source!);
+        if (!connected)
+            bench.Source = null;
+        await bench.Check();
+        var window = new MainWindow(bench, access);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         try
         {
-            test(window, bench);
+            await test(window, bench);
         }
         finally
         {
@@ -74,16 +78,35 @@ public sealed class WindowTests
     [Fact]
     public Task Switching_and_deleting_from_the_list() => On((w, bench) =>
     {
+        Click(w, "Start0");
+        Assert.Equal("4.2.7", bench.Running?.Name);
         Shot(w, "versions");
-        Click(w, "Start2");
-        Assert.Equal("4.3.0-rc2", bench.Running?.Name);
-        Click(w, "Delete3");
+        Click(w, "Delete1");
         Assert.Contains("Delete the files?", Words(w));
-        Click(w, "Yes3");
-        Assert.Equal(State.NotHere, bench.Builds[3].State);
+        Click(w, "Yes1");
+        Assert.Equal(State.NotHere, bench.Builds[1].State);
         Click(w, "StopAll");
         Assert.Null(bench.Running);
+        return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task Connecting_fetches_the_builds() => On((w, bench) =>
+    {
+        Assert.Contains("Connect to Azure DevOps", Words(w));
+        Click(w, "Empty");
+        Find<TextBox>(w, "Place").Text = "https://dev.azure.com/contoso/Product";
+        Find<TextBox>(w, "Token").Text = "wrong";
+        Click(w, "Connect");
+        Assert.Contains("token doesn't work", Words(w));
+        Find<TextBox>(w, "Token").Text = "good";
+        Click(w, "Connect");
+        Shot(w, "settings");
+        Assert.Contains("Connected to contoso / Product.", Words(w));
+        Click(w, "NavVersions");
+        Assert.Contains("4.2.7", Words(w));
+        return Task.CompletedTask;
+    }, connected: false);
 
     [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
@@ -98,12 +121,12 @@ public sealed class WindowTests
         Click(w, "Up1");
         Assert.Equal("Worker", bench.Steps[0].Name);
         Click(w, "AddStep");
-        Assert.Equal(5, bench.Steps.Count);
+        Assert.Equal(4, bench.Steps.Count);
         Click(w, "NavRules");
-        Click(w, "RemoveRule3");
-        Assert.Equal(3, bench.Rules.Count);
+        Click(w, "RemoveRule1");
+        Assert.Single(bench.Rules);
         Click(w, "NavVersions");
         Shot(w, "versions-de");
-        Assert.Contains("Läuft gerade", Words(w));
+        return Task.CompletedTask;
     }, Language.German);
 }

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -21,9 +22,9 @@ internal sealed partial class MainWindow : Window
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
     private Build? _deleting;
 
-    public MainWindow(Workbench bench)
+    public MainWindow(Workbench bench, IAccess access)
     {
-        _bench = bench;
+        (_bench, _access) = (bench, access);
         Title = "Treetop";
         (Width, Height, MinWidth, MinHeight) = (1040, 700, 860, 560);
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
@@ -45,9 +46,21 @@ internal sealed partial class MainWindow : Window
         bar.Paint(Border.BackgroundProperty, "Bg");
         inside.Paint(Panel.BackgroundProperty, "Page");
 
-        _bench.Changed += Draw;
-        Closed += (_, _) => _bench.Changed -= Draw;
+        // Only the list of versions changes on its own. Other pages are not drawn again while you type in them.
+        _bench.Changed += Redraw;
+        _bench.Progressed += Redraw;
+        Closed += (_, _) =>
+        {
+            _bench.Changed -= Redraw;
+            _bench.Progressed -= Redraw;
+        };
         Draw();
+    }
+
+    private void Redraw()
+    {
+        if (_shown == Page.Versions)
+            Draw();
     }
 
     private static Image Picture(string name, double height) =>

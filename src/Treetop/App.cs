@@ -17,12 +17,19 @@ internal sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            Texts.Use(Language.System);
-            var bench = Samples.Workbench();
-            desktop.MainWindow = new MainWindow(bench);
-            var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            clock.Tick += (_, _) => bench.Tick();
+            var store = new Store(Program.DataFolder);
+            var setup = store.Load();
+            Texts.Use(setup.Language);
+            var bench = new Workbench(setup);
+            bench.Look();
+            bench.Changed += () => store.Save(setup);
+            bench.Edit += () => store.Save(setup);
+            var window = new MainWindow(bench, new Access());
+            desktop.MainWindow = window;
+            var clock = new DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
+            clock.Tick += async (_, _) => await bench.Check();
             clock.Start();
+            window.Opened += async (_, _) => await window.Reconnect();
         }
         base.OnFrameworkInitializationCompleted();
     }

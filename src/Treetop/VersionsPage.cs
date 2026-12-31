@@ -9,13 +9,24 @@ internal sealed partial class MainWindow
 {
     private StackPanel Versions()
     {
-        var page = Column(10, Head(Texts.T("Versions", "Versionen"),
-            Texts.T("One version runs at a time.", "Es läuft immer nur eine Version.")));
-        page.Children.Add(Card(Label(Texts.T("Sample data. Nothing is downloaded, started or deleted yet.",
-            "Beispieldaten. Noch wird nichts geladen, gestartet oder gelöscht."), 14), "Sel"));
+        var check = Button("Check", _bench.Checking ? Texts.T("Checking…", "Prüft…") : Texts.T("Check now", "Jetzt prüfen"), () => _ = _bench.Check());
+        check.IsEnabled = _bench.Source is not null && !_bench.Checking;
+        var line1 = Texts.T("One version runs at a time.", "Es läuft immer nur eine Version.");
+        if (_bench.Checked is { } at)
+            line1 += " " + Texts.T($"Checked at {at:HH:mm}.", $"Geprüft um {at:HH:mm}.");
+        var page = Column(10, Head(Texts.T("Versions", "Versionen"), line1, check));
+        page.Children.Add(Card(Label(Texts.T("Early preview: starting and stopping is not built yet.",
+            "Frühe Vorschau: Starten und Beenden ist noch nicht gebaut."), 14), "Sel"));
+        if (_bench.Problem is { } problem)
+            page.Children.Add(Card(Label(problem, 14, color: "Warn"), "Bg", "Warn"));
+        if (_bench.Source is null)
+            page.Children.Add(Empty(Texts.T("Connect to Azure DevOps to get your builds.", "Verbinde Azure DevOps, um deine Builds zu bekommen."), Page.Setup, Texts.T("Open settings", "Einstellungen öffnen")));
+        else if (_bench.Rules.Count == 0)
+            page.Children.Add(Empty(Texts.T("Say which pipeline runs you want.", "Sag, welche Pipeline-Läufe du willst."), Page.Rules, Texts.T("Add a rule", "Regel anlegen")));
         if (_bench.Running is { } running)
             page.Children.Add(Now(running));
-        foreach (var line in _bench.Builds.GroupBy(b => b.Line))
+        // Release lines in the order of their rules, the newest run first.
+        foreach (var line in _bench.Builds.OrderByDescending(b => b.Run).GroupBy(b => b.Line).OrderBy(g => _bench.Rules.FindIndex(r => r.Folder == g.Key)))
         {
             var rows = Column(0);
             foreach (var build in line)
@@ -29,6 +40,9 @@ internal sealed partial class MainWindow
         }
         return page;
     }
+
+    private Border Empty(string text, Page to, string button) =>
+        Card(Column(8, Label(text), Left(Button("Empty", button, () => Show(to), main: true))));
 
     private Border Now(Build running)
     {
@@ -71,7 +85,7 @@ internal sealed partial class MainWindow
         else if (build.State == State.Downloading)
             actions.Children.Add(Button("Cancel" + at, Texts.T("Cancel", "Abbrechen"), () => _bench.Cancel(build)));
         else if (build.State == State.NotHere)
-            actions.Children.Add(Button("Download" + at, Texts.T("Download", "Laden"), () => _bench.Download(build)));
+            actions.Children.Add(Button("Download" + at, Texts.T("Download", "Laden"), () => _ = _bench.Download(build)));
         else if (running)
             actions.Children.Add(Button("Stop" + at, Texts.T("Stop", "Beenden"), _bench.Stop));
         else

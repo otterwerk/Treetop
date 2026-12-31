@@ -4,7 +4,7 @@ Stay on top of your ever branching product versions.
 
 Treetop fetches your builds from Azure DevOps and starts the version you choose. It is an [Otterwerk](https://github.com/otterwerk) app for Windows.
 
-**This is an early preview.** The window works with made-up sample data: nothing is downloaded, started or deleted yet.
+**This is an early preview.** It connects to Azure DevOps and downloads your builds. It does not start them yet.
 
 ## What the first version will do
 
