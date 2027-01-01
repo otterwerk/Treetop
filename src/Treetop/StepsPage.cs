@@ -10,9 +10,8 @@ internal sealed partial class MainWindow
     private StackPanel Steps()
     {
         var page = Column(10, _wizard is null
-            ? Head(Texts.T("Start order", "Startreihenfolge"),
-                Texts.T("Drag to sort. Started from top to bottom, stopped from bottom to top.",
-                    "Zum Sortieren ziehen. Gestartet von oben nach unten, beendet von unten nach oben."))
+            ? Label(Texts.T("Drag to sort. Started from top to bottom, stopped from bottom to top.",
+                    "Zum Sortieren ziehen. Gestartet von oben nach unten, beendet von unten nach oben."), 14, color: "Dim")
             : Head(Texts.T("What should start?", "Was soll starten?"),
                 Texts.T("Drag programs into the order they should start in. Drag one back up to leave it out.",
                     "Zieh die Programme in die Reihenfolge, in der sie starten sollen. Zurück nach oben gezogen, bleibt eines draußen.")));

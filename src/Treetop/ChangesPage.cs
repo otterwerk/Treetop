@@ -9,8 +9,7 @@ internal sealed partial class MainWindow
     private StackPanel ChangesPage()
     {
         var page = Column(10, _wizard is null
-            ? Head(Texts.T("Before start", "Vor dem Start"),
-                Texts.T("What Treetop changes each time a version starts, from top to bottom.", "Was Treetop bei jedem Start einer Version ändert, von oben nach unten."))
+            ? Label(Texts.T("What Treetop changes each time a version starts, from top to bottom.", "Was Treetop bei jedem Start einer Version ändert, von oben nach unten."), 14, color: "Dim")
             : Head(Texts.T("Change settings before each start?", "Vor jedem Start Einstellungen ändern?"),
                 Texts.T("A fresh build comes with default settings. If yours needs other values to run on this PC, such as your test database, Treetop can set them every time before it starts a version. If not, skip this.",
                     "Ein frischer Build bringt Standardeinstellungen mit. Braucht deiner auf diesem PC andere Werte, etwa deine Testdatenbank, setzt Treetop sie vor jedem Start. Wenn nicht, überspring das.")));
@@ -44,8 +43,8 @@ internal sealed partial class MainWindow
         }
         if (_wizard is null)
             page.Children.Add(Card(Column(8, Heading(Texts.T("Your own files", "Deine eigenen Dateien"), 15),
-            Label(Texts.T("Whole files put here are copied over a build first. \"all\" counts for every version, a folder named like a release line for that line only.",
-                "Ganze Dateien, die du hier ablegst, werden zuerst über den Build kopiert. „all“ gilt für jede Version, ein Ordner mit dem Namen einer Release-Linie nur für diese."), 14, color: "Dim"),
+            Label(Texts.T("Whole files put here are copied over a build first. \"all\" counts for every version, a folder named like a branch of your tree for that branch only.",
+                "Ganze Dateien, die du hier ablegst, werden zuerst über den Build kopiert. „all“ gilt für jede Version, ein Ordner mit dem Namen eines Asts nur für diesen."), 14, color: "Dim"),
             Left(Button("MyFiles", Texts.T("Open the folder", "Ordner öffnen"), () => _ = OpenMyFiles())))));
         return page;
     }

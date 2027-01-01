@@ -17,8 +17,8 @@ namespace Treetop;
 /// </summary>
 internal static class Tree
 {
-    /// <summary>Where the middle of the trunk stands, a little right of the sidebar's middle.</summary>
-    private const double Middle = 136;
+    /// <summary>Where the middle of the trunk stands, right of the sidebar's middle: the branches reach out to the left.</summary>
+    internal const double Middle = 178;
 
     private static Path Part(string color) => new Path().Paint(Shape.FillProperty, color);
 
@@ -30,6 +30,7 @@ internal static class Tree
     {
         var (dark, light, ground) = (Part("Bark"), Part("BarkLit"), Part("Leaf"));
         var young = new Canvas { Name = "Young", IsVisible = false, Children = { Circle(82, 100, 66, "LeafLit"), Circle(194, 92, 62, "Leaf"), Circle(138, 54, 88, "LeafLit"), Circle(160, 106, 46, "Leaf") } };
+        Canvas.SetLeft(young, Middle - 136); // its circles are drawn around a trunk at 136
         var grows = new Canvas { Name = "Grows", Children = { dark, light, young } };
         var sprout = new Canvas { Name = "Sprout", IsVisible = false };
         var tree = new Canvas { Name = "Trunk", ClipToBounds = true, IsHitTestVisible = false, Children = { grows, sprout, ground } };
@@ -78,13 +79,10 @@ internal static class Tree
         var (dark, light) = (Part("Leaf"), Part("LeafLit"));
         dark.Name = "Crown";
         light.Data = Geometry.Parse("M0 0L300 0C300 26 270 42 240 36C232 58 196 66 170 54C150 74 108 74 90 56C66 70 30 66 20 48C12 52 4 52 0 50Z");
-        var name = new TextBlock { Text = "Treetop", FontFamily = Head, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = Look.Paint("#F4F9F1") };
-        Canvas.SetLeft(name, 22);
-        Canvas.SetTop(name, 12);
         var crown = new Canvas
         {
             Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-            Children = { dark, light, name },
+            Children = { dark, light },
         };
         crown.SizeChanged += (_, e) => dark.Data = Geometry.Parse(Band(e.NewSize.Width));
         return crown;

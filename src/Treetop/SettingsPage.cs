@@ -78,29 +78,22 @@ internal sealed partial class MainWindow
         var theme = Choice("Theme", [Texts.T("Like Windows", "Wie Windows"), Texts.T("Light", "Hell"), Texts.T("Dark", "Dunkel")],
             Application.Current!.RequestedThemeVariant == ThemeVariant.Light ? 1 : Application.Current.RequestedThemeVariant == ThemeVariant.Dark ? 2 : 0,
             v => Application.Current.RequestedThemeVariant = v == 1 ? ThemeVariant.Light : v == 2 ? ThemeVariant.Dark : ThemeVariant.Default);
-        return Column(10, Head(Texts.T("Settings", "Einstellungen"), Texts.T("Where your builds come from and where they go.", "Woher deine Builds kommen und wohin sie gehen.")),
-            Azure(),
+        return Column(10, Head(Texts.T("Treetop settings", "Treetop-Einstellungen"), Texts.T("For Treetop itself, whichever product you work on.", "Für Treetop selbst, egal mit welchem Produkt du arbeitest.")),
             Card(Column(10,
-                Field(Several(Texts.T("Versions are kept in", "Versionen liegen in")), FolderInput("VersionsFolder", _bench.Product.Folder, v => _bench.Product.Folder = v)),
-                FixedFolder(),
                 Field(Texts.T("Language", "Sprache"), language),
                 Field(Texts.T("Appearance", "Aussehen"), theme),
                 InTray(),
                 AtSignIn())),
-            Sharing(),
             NewVersions(),
             new MadeByOtters(Kit()));
     }
-
-    /// <summary>With more than one product, what belongs to one of them says which.</summary>
-    private string Several(string title) => _grove.Benches.Count > 1 ? $"{title}: {_bench.Product.Name}" : title;
 
     private StackPanel FixedFolder()
     {
         var row = FolderInput("FixedFolder", _bench.Product.FixedFolder, v => _bench.Product.FixedFolder = v);
         ((TextBox)row.Children[0]).PlaceholderText = @"C:\Product";
         return Column(3,
-            Field(Several(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)")), row),
+            Field(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)"), row),
             Label(Texts.T("A link that leads to whichever version you started. Programs start from there.",
                 "Eine Verknüpfung zur gerade gestarteten Version. Die Programme starten von dort."), 13, color: "Dim"));
     }
@@ -246,7 +239,7 @@ internal sealed partial class MainWindow
     {
         var setup = _grove.Setup;
         var organization = setup.OrganizationOf(_bench.Product);
-        var card = Column(10, Heading(Several("Azure DevOps"), 15));
+        var card = Column(10, Heading("Azure DevOps", 15));
         if (_connectProblem is { } problem)
             card.Children.Add(Label(problem, 14, color: "Warn"));
         if (_bench.Source is not null)

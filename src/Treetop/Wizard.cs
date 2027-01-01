@@ -83,7 +83,7 @@ internal sealed partial class MainWindow
         var bench = _bench;
         if (_adding && _grove.Remove(bench))
             Choose(_grove.Benches[0]);
-        EndWizard(_adding ? Page.Products : Page.Versions);
+        EndWizard(_adding ? Page.Home : Page.Versions);
     }
 
     private void DrawWizard()
@@ -371,18 +371,18 @@ internal sealed partial class MainWindow
         var rule = new WrapPanel { ItemSpacing = 10, LineSpacing = 8 };
         rule.Children.AddRange(
         [
-            Field("Pipeline", pipeline), Field("Branch", branch),
+            Field("Pipeline", pipeline), Field("Git branch", branch),
             Field(Texts.T("Run tag (optional)", "Tag des Laufs (optional)"), tag), Field(Texts.T("Artifact", "Artefakt"), artifact),
         ]);
         var lineName = Input("WizardLine", _lineName, v => _lineName = v, 110);
         lineName.PlaceholderText = LineOf(_branch);
         branch.TextChanged += (_, _) => lineName.PlaceholderText = LineOf(branch.Text ?? "");
-        rule.Children.Insert(0, Field(Texts.T("Release line", "Release-Linie"), lineName));
-        var lines = Column(10, Label(Texts.T("A release line is one stream of builds, such as main or 4.2, with its own downloads. It can also start differently.",
-            "Eine Release-Linie ist ein Strang von Builds, etwa main oder 4.2, mit eigenen Downloads. Sie kann auch anders starten."), 13, color: "Dim"));
+        rule.Children.Insert(0, Field(Texts.T("Branch on the tree", "Ast am Baum"), lineName));
+        var lines = Column(10, Label(Texts.T("Your tree gets one branch for each release of your product you work with, such as main or 4.2. A branch follows a Git branch or a run tag, downloads its own builds and can start differently.",
+            "Dein Baum bekommt einen Ast für jeden Stand deines Produkts, mit dem du arbeitest, etwa main oder 4.2. Ein Ast folgt einem Git-Branch oder einem Lauf-Tag, lädt seine eigenen Builds und kann anders starten."), 13, color: "Dim"));
         for (var i = 0; i < _more.Count; i++)
             lines.Children.Add(FurtherLine(_more[i], i));
-        lines.Children.Add(Left(Button("AddLine", Texts.T("Add another release line", "Weitere Release-Linie hinzufügen"), () =>
+        lines.Children.Add(Left(Button("AddLine", Texts.T("Add another branch", "Weiteren Ast hinzufügen"), () =>
         {
             // The same pipeline and artifact as the first. The branch is what differs.
             _more.Add(new Rule { Pipeline = _pipeline, Artifact = _artifact, Tag = _tag });
@@ -398,9 +398,9 @@ internal sealed partial class MainWindow
             if (product.Name.Trim().Length == 0 || _pipeline.Length == 0)
                 _wizardProblem = Texts.T("Give it a name and pick a pipeline.", "Gib ihm einen Namen und wähl eine Pipeline.");
             else if (_more.Any(r => r.Pipeline.Length == 0 || Folders.Safe(r.Folder) is null))
-                _wizardProblem = Texts.T("Each release line needs a pipeline and a branch or a name.", "Jede Release-Linie braucht eine Pipeline und einen Branch oder Namen.");
+                _wizardProblem = Texts.T("Each branch needs a pipeline, and a name or a Git branch.", "Jeder Ast braucht eine Pipeline und einen Namen oder Git-Branch.");
             else if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
-                _wizardProblem = Texts.T("Two release lines have the same name.", "Zwei Release-Linien haben denselben Namen.");
+                _wizardProblem = Texts.T("Two branches have the same name.", "Zwei Äste haben denselben Namen.");
             else if (await ConnectWizard())
             {
                 var bench = _bench;
@@ -442,7 +442,7 @@ internal sealed partial class MainWindow
         var fields = new WrapPanel { ItemSpacing = 10, LineSpacing = 8 };
         fields.Children.AddRange(
         [
-            Field(Texts.T("Release line", "Release-Linie"), name), Field("Pipeline", pipeline), Field("Branch", branch),
+            Field(Texts.T("Branch on the tree", "Ast am Baum"), name), Field("Pipeline", pipeline), Field("Git branch", branch),
             Field(Texts.T("Run tag (optional)", "Tag des Laufs (optional)"), tag), Field(Texts.T("Artifact", "Artefakt"), artifact),
         ]);
         var remove = Button("RemoveLine" + i, Texts.T("Remove", "Entfernen"), () => { _more.Remove(rule); Draw(); });
@@ -518,7 +518,7 @@ internal sealed partial class MainWindow
         var newest = Column(4, Heading(Texts.T("Newest build", "Neuester Build"), 15), Heading(build?.Name ?? "–", 20));
         if (bench.Rules.Count > 0)
             newest.Children.Add(Label(product.Project + "\n"
-                + string.Join("\n", bench.Rules.Select(r => Texts.T($"Line {r.Folder}: ", $"Linie {r.Folder}: ") + $"{r.Pipeline} · {r.Branch}"))
+                + string.Join("\n", bench.Rules.Select(r => Texts.T($"Branch {r.Folder}: ", $"Ast {r.Folder}: ") + $"{r.Pipeline} · {r.Branch}"))
                 + "\n" + Texts.T("New runs download on their own.", "Neue Läufe werden von selbst geladen."), 14, color: "Dim"));
         newest.Children.Add(Label(product.Folder, 12, color: "Dim"));
         var order = Column(4, Heading(Texts.T("Starts in this order", "Startet in dieser Reihenfolge"), 15));
@@ -539,7 +539,7 @@ internal sealed partial class MainWindow
         if (product.Changes.Count == 0)
             changes.Children.Add(Label(Texts.T("Nothing is changed.", "Nichts wird geändert."), 14, color: "Dim"));
         var page = Column(10, Head(Texts.T($"{product.Name} is ready", $"{product.Name} ist bereit"),
-                Texts.T("Here is what I set up. Each part has its own page if you want to change it.", "Das habe ich eingerichtet. Zum Ändern hat jeder Teil seine eigene Seite.")),
+                Texts.T("Here is what I set up. You can change all of it later under \"Set up\".", "Das habe ich eingerichtet. Ändern kannst du alles später unter „Einrichten“.")),
             Card(newest), Card(order));
         if (_grove.Benches.Count > 1)
         {
