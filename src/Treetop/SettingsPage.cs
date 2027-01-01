@@ -68,10 +68,11 @@ internal sealed partial class MainWindow
         return Column(10, Head(Texts.T("Settings", "Einstellungen"), Texts.T("Where your builds come from and where they go.", "Woher deine Builds kommen und wohin sie gehen.")),
             Azure(),
             Card(Column(10,
-                Field(Texts.T("Versions are kept in", "Versionen liegen in"), Input("VersionsFolder", setup.Folder, v => setup.Folder = v, 420)),
+                Field(Texts.T("Versions are kept in", "Versionen liegen in"), FolderInput("VersionsFolder", setup.Folder, v => setup.Folder = v)),
                 FixedFolder(),
                 Field(Texts.T("Language", "Sprache"), language),
                 Field(Texts.T("Appearance", "Aussehen"), theme),
+                InTray(),
                 AtSignIn())),
             Sharing(),
             NewVersions(),
@@ -80,12 +81,40 @@ internal sealed partial class MainWindow
 
     private StackPanel FixedFolder()
     {
-        var box = Input("FixedFolder", _bench.Setup.FixedFolder, v => _bench.Setup.FixedFolder = v, 420);
-        box.PlaceholderText = @"C:\Product";
+        var row = FolderInput("FixedFolder", _bench.Setup.FixedFolder, v => _bench.Setup.FixedFolder = v);
+        ((TextBox)row.Children[0]).PlaceholderText = @"C:\Product";
         return Column(3,
-            Field(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)"), box),
+            Field(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)"), row),
             Label(Texts.T("A link that leads to whichever version you started. Programs start from there.",
                 "Eine Verknüpfung zur gerade gestarteten Version. Die Programme starten von dort."), 13, color: "Dim"));
+    }
+
+    /// <summary>A folder, typed or picked.</summary>
+    private StackPanel FolderInput(string name, string text, Action<string> set)
+    {
+        var box = Input(name, text, set, 420);
+        return Row(8, box, Button("Browse" + name, Texts.T("Browse…", "Durchsuchen…"), () => _ = Pick(box)));
+    }
+
+    private async Task Pick(TextBox box)
+    {
+        var from = Path.IsPathFullyQualified(box.Text ?? "") ? await StorageProvider.TryGetFolderFromPathAsync(box.Text!) : null;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new() { SuggestedStartLocation = from });
+        // Null for a place that isn't a folder on this computer, such as a phone.
+        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
+            box.Text = path;
+    }
+
+    private CheckBox InTray()
+    {
+        var box = new CheckBox
+        {
+            Name = "Tray",
+            Content = Texts.T("Tray icon (closing the window keeps Treetop running there)", "Symbol im Infobereich (beim Schließen läuft Treetop dort weiter)"),
+            IsChecked = _bench.Setup.Tray,
+        };
+        box.IsCheckedChanged += (_, _) => { _bench.Setup.Tray = box.IsChecked == true; _bench.Edited(); };
+        return box;
     }
 
     private static Control AtSignIn()
