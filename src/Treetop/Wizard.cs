@@ -23,18 +23,24 @@ internal sealed partial class MainWindow
     private bool? _mayRead;
     private bool _checkedToken;
     private string? _wizardProblem, _newest;
-    private string _branch = "main", _pipeline = "", _tag = "", _artifact = "";
+    private string _branch = "main", _pipeline = "", _tag = "", _artifact = "", _lineName = "";
+    /// <summary>Further release lines beside the first one.</summary>
+    private readonly List<Rule> _more = [];
+
+    /// <summary>The release line a branch stands for: "release/4.2" is line 4.2.</summary>
+    private static string LineOf(string branch) => Folders.Safe(branch.Trim()[(branch.Trim().LastIndexOf('/') + 1)..]) ?? "main";
 
     private Rule WizardRule() => new()
     {
-        Folder = Folders.Safe(_branch[(_branch.LastIndexOf('/') + 1)..]) ?? "main",
+        Folder = _lineName.Trim().Length > 0 ? _lineName.Trim() : LineOf(_branch),
         Pipeline = _pipeline.Trim(), Branch = _branch.Trim(), Tag = _tag.Trim(), Artifact = _artifact.Trim(),
     };
 
     private void StartWizard(bool adding)
     {
         (_adding, _wizard, _wizardProblem, _newest) = (adding, adding ? 2 : 0, null, null);
-        (_pipeline, _branch, _tag, _artifact) = ("", "main", "", "");
+        (_pipeline, _branch, _tag, _artifact, _lineName) = ("", "main", "", "", "");
+        _more.Clear();
         if (adding)
         {
             var from = _bench.Product;
@@ -190,7 +196,9 @@ internal sealed partial class MainWindow
                 _picked = null;
                 _bench.Take(picked);
                 if (_bench.Rules.FirstOrDefault() is { } rule)
-                    (_pipeline, _branch, _tag, _artifact) = (rule.Pipeline, rule.Branch, rule.Tag, rule.Artifact);
+                    (_pipeline, _branch, _tag, _artifact, _lineName) = (rule.Pipeline, rule.Branch, rule.Tag, rule.Artifact, rule.Folder);
+                _more.Clear();
+                _more.AddRange(_bench.Rules.Skip(1));
                 Tell(Texts.T("Taken over.", "Übernommen."));
             }
         }
@@ -366,21 +374,46 @@ internal sealed partial class MainWindow
             Field("Pipeline", pipeline), Field("Branch", branch),
             Field(Texts.T("Run tag (optional)", "Tag des Laufs (optional)"), tag), Field(Texts.T("Artifact", "Artefakt"), artifact),
         ]);
+        var lineName = Input("WizardLine", _lineName, v => _lineName = v, 110);
+        lineName.PlaceholderText = LineOf(_branch);
+        branch.TextChanged += (_, _) => lineName.PlaceholderText = LineOf(branch.Text ?? "");
+        rule.Children.Insert(0, Field(Texts.T("Release line", "Release-Linie"), lineName));
+        var lines = Column(10, Label(Texts.T("A release line is one stream of builds, such as main or 4.2, with its own downloads. It can also start differently.",
+            "Eine Release-Linie ist ein Strang von Builds, etwa main oder 4.2, mit eigenen Downloads. Sie kann auch anders starten."), 13, color: "Dim"));
+        for (var i = 0; i < _more.Count; i++)
+            lines.Children.Add(FurtherLine(_more[i], i));
+        lines.Children.Add(Left(Button("AddLine", Texts.T("Add another release line", "Weitere Release-Linie hinzufügen"), () =>
+        {
+            // The same pipeline and artifact as the first. The branch is what differs.
+            _more.Add(new Rule { Pipeline = _pipeline, Artifact = _artifact, Tag = _tag });
+            Draw();
+        })));
         Told();
         var next = Next(async () =>
         {
             (_wizardProblem, _newest) = (null, null);
+            foreach (var further in _more.Where(r => r.Folder.Trim().Length == 0 && r.Branch.Trim().Length > 0))
+                further.Folder = LineOf(further.Branch);
+            var names = _more.Select(r => r.Folder.Trim()).Prepend(WizardRule().Folder).ToList();
             if (product.Name.Trim().Length == 0 || _pipeline.Length == 0)
                 _wizardProblem = Texts.T("Give it a name and pick a pipeline.", "Gib ihm einen Namen und wähl eine Pipeline.");
+            else if (_more.Any(r => r.Pipeline.Length == 0 || Folders.Safe(r.Folder) is null))
+                _wizardProblem = Texts.T("Each release line needs a pipeline and a branch or a name.", "Jede Release-Linie braucht eine Pipeline und einen Branch oder Namen.");
+            else if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+                _wizardProblem = Texts.T("Two release lines have the same name.", "Zwei Release-Linien haben denselben Namen.");
             else if (await ConnectWizard())
             {
                 var bench = _bench;
                 // Rules from a setup file, or from going back, stay. The first one is what was picked here.
                 var wanted = WizardRule();
                 if (bench.Rules.FirstOrDefault() is { } first)
-                    (first.Pipeline, first.Branch, first.Tag, first.Artifact) = (wanted.Pipeline, wanted.Branch, wanted.Tag, wanted.Artifact);
+                    (first.Folder, first.Pipeline, first.Branch, first.Tag, first.Artifact) = (wanted.Folder, wanted.Pipeline, wanted.Branch, wanted.Tag, wanted.Artifact);
                 else
                     bench.Add(wanted);
+                foreach (var old in bench.Rules.Skip(1).ToList())
+                    bench.Remove(old);
+                foreach (var further in _more)
+                    bench.Add(further);
                 Step(3);
                 await bench.Check();
                 return;
@@ -391,10 +424,30 @@ internal sealed partial class MainWindow
         }, Texts.T("Download the newest build", "Neuesten Build laden"));
         var folder = FolderInput("WizardFolder", product.Folder, v => product.Folder = v);
         return Column(10, Head(Texts.T("Your product", "Dein Produkt"), Texts.T("Pick what a build you want looks like.", "Wähl, wie ein gewünschter Build aussieht.")),
-            Card(Column(10, Field("Name", name), Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), project), rule, newest)),
+            Card(Column(10, Field("Name", name), Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), project), rule, newest, lines)),
             Card(Field(Texts.T("Keep its versions in", "Seine Versionen liegen in"), folder)),
             problem,
             Foot(next, Skip()));
+    }
+
+    private Border FurtherLine(Rule rule, int i)
+    {
+        var name = Input("LineName" + i, rule.Folder, v => rule.Folder = v, 110);
+        name.PlaceholderText = LineOf(rule.Branch);
+        var pipeline = Suggest("LinePipeline" + i, rule.Pipeline, v => rule.Pipeline = v, 240, () => Offer("pipelines", "", (s, stop) => s.Pipelines(stop))(), onlyListed: true);
+        var branch = Suggest("LineBranch" + i, rule.Branch, v => rule.Branch = v, 200, () => Offer("branches", rule.Pipeline, (s, stop) => s.Branches(rule.Pipeline, stop))());
+        branch.TextChanged += (_, _) => name.PlaceholderText = LineOf(branch.Text ?? "");
+        var tag = Suggest("LineTag" + i, rule.Tag, v => rule.Tag = v, 150, () => Offer("tags", rule.Pipeline, (s, stop) => s.Tags(rule.Pipeline, stop))());
+        var artifact = Suggest("LineArtifact" + i, rule.Artifact, v => rule.Artifact = v, 150, () => Offer("artifacts", rule.Pipeline, (s, stop) => s.Artifacts(rule.Pipeline, stop))());
+        var fields = new WrapPanel { ItemSpacing = 10, LineSpacing = 8 };
+        fields.Children.AddRange(
+        [
+            Field(Texts.T("Release line", "Release-Linie"), name), Field("Pipeline", pipeline), Field("Branch", branch),
+            Field(Texts.T("Run tag (optional)", "Tag des Laufs (optional)"), tag), Field(Texts.T("Artifact", "Artefakt"), artifact),
+        ]);
+        var remove = Button("RemoveLine" + i, Texts.T("Remove", "Entfernen"), () => { _more.Remove(rule); Draw(); });
+        remove.HorizontalAlignment = HorizontalAlignment.Right;
+        return Card(Column(8, fields, remove), "Bg");
     }
 
     private StackPanel FirstBuild()
@@ -463,8 +516,10 @@ internal sealed partial class MainWindow
         var product = bench.Product;
         var build = bench.Builds.MaxBy(b => b.Run);
         var newest = Column(4, Heading(Texts.T("Newest build", "Neuester Build"), 15), Heading(build?.Name ?? "–", 20));
-        foreach (var rule in bench.Rules.Take(1))
-            newest.Children.Add(Label($"{product.Project}\n{rule.Pipeline} · {rule.Branch}\n" + Texts.T("New runs download on their own.", "Neue Läufe werden von selbst geladen."), 14, color: "Dim"));
+        if (bench.Rules.Count > 0)
+            newest.Children.Add(Label(product.Project + "\n"
+                + string.Join("\n", bench.Rules.Select(r => Texts.T($"Line {r.Folder}: ", $"Linie {r.Folder}: ") + $"{r.Pipeline} · {r.Branch}"))
+                + "\n" + Texts.T("New runs download on their own.", "Neue Läufe werden von selbst geladen."), 14, color: "Dim"));
         newest.Children.Add(Label(product.Folder, 12, color: "Dim"));
         var order = Column(4, Heading(Texts.T("Starts in this order", "Startet in dieser Reihenfolge"), 15));
         var n = 1;

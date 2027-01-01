@@ -184,10 +184,17 @@ public sealed class WindowTests
             Assert.Equal("contoso", grove.Setup.Organization);
             Find<AutoCompleteBox>(w, "WizardProject").Text = "Shop";
             Find<AutoCompleteBox>(w, "WizardPipeline").Text = "Product CI";
+            // A second release line, named after its branch.
+            Click(w, "AddLine");
+            Find<AutoCompleteBox>(w, "LineBranch0").Text = "release/4.2";
             Shot(w, "wizard-2");
             Click(w, "WizardNext");
-            Assert.Equal("Product CI", Assert.Single(bench.Rules).Pipeline);
-            Assert.Equal("main", bench.Rules[0].Folder);
+            Assert.Equal(["main", "4.2"], bench.Rules.Select(r => r.Folder));
+            Assert.All(bench.Rules, r => Assert.Equal("Product CI", r.Pipeline));
+            // Going back and on again doesn't double it.
+            Click(w, "WizardBack");
+            Click(w, "WizardNext");
+            Assert.Equal(2, bench.Rules.Count);
             Shot(w, "wizard-3");
             Click(w, "WizardNext");
             Click(w, "AddStep");

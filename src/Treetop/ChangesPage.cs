@@ -44,8 +44,8 @@ internal sealed partial class MainWindow
         }
         if (_wizard is null)
             page.Children.Add(Card(Column(8, Heading(Texts.T("Your own files", "Deine eigenen Dateien"), 15),
-            Label(Texts.T("Whole files put here are copied over a build first. \"all\" counts for every version, a folder named like a rule's folder for that release line.",
-                "Ganze Dateien, die du hier ablegst, werden zuerst über den Build kopiert. „all“ gilt für jede Version, ein Ordner mit dem Ordnernamen einer Regel für diese Release-Linie."), 14, color: "Dim"),
+            Label(Texts.T("Whole files put here are copied over a build first. \"all\" counts for every version, a folder named like a release line for that line only.",
+                "Ganze Dateien, die du hier ablegst, werden zuerst über den Build kopiert. „all“ gilt für jede Version, ein Ordner mit dem Namen einer Release-Linie nur für diese."), 14, color: "Dim"),
             Left(Button("MyFiles", Texts.T("Open the folder", "Ordner öffnen"), () => _ = OpenMyFiles())))));
         return page;
     }
