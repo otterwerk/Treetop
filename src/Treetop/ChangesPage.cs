@@ -11,7 +11,7 @@ internal sealed partial class MainWindow
             Texts.T("Made from top to bottom each time a version starts. {build}, {line} and {version} are filled in. A * in a text to find stands for anything on its line.",
                 "Bei jedem Start von oben nach unten ausgeführt. {build}, {line} und {version} werden eingesetzt. Ein * im Suchtext steht für alles bis zum Zeilenende.")));
         page.Children.Add(LineTabs());
-        foreach (var (change, origin, i) in Rows(_bench.Setup.Changes, _bench.ChangesOf))
+        foreach (var (change, origin, i) in Rows(_bench.Product.Changes, _bench.ChangesOf))
             page.Children.Add(origin is Origin.Default or Origin.Off && _line.Length > 0
                 ? Inherited(change, origin, i, KindName(change.Kind), change.Target + (change.Key.Length > 0 ? " · " + change.Key : ""))
                 : ChangeCard(change, origin, i));

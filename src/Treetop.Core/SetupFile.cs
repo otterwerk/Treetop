@@ -17,12 +17,12 @@ public sealed class SetupFile
     public List<Change> Changes { get; set; } = [];
     public Dictionary<string, LineSettings> Lines { get; set; } = [];
 
-    public static string Write(Setup setup) => JsonSerializer.Serialize(new SetupFile
+    public static string Write(Product product) => JsonSerializer.Serialize(new SetupFile
     {
-        Rules = setup.Rules,
-        Steps = setup.Steps,
-        Changes = Share(setup.Changes),
-        Lines = setup.Lines.ToDictionary(l => l.Key, l => new LineSettings
+        Rules = product.Rules,
+        Steps = product.Steps,
+        Changes = Share(product.Changes),
+        Lines = product.Lines.ToDictionary(l => l.Key, l => new LineSettings
         {
             Steps = l.Value.Steps,
             Changes = new() { Own = Share(l.Value.Changes.Own), Off = l.Value.Changes.Off },

@@ -25,14 +25,14 @@ internal sealed class App : Application
             var used = File.Exists(Path.Combine(Program.DataFolder, "treetop.json"));
             var setup = store.Load();
             Texts.Use(setup.Language);
-            var bench = new Workbench(setup, new Processes(Environment.ProcessPath!));
-            bench.Look();
-            bench.Changed += () => store.Save(setup);
-            bench.Edit += () => store.Save(setup);
+            var grove = new Grove(setup, new Processes(Environment.ProcessPath!));
+            grove.Look();
+            grove.Changed += () => store.Save(setup);
+            grove.Edit += () => store.Save(setup);
             var updates = new Updates("otterwerk/Treetop", Program.Version, Program.DataFolder, known: used);
             // The new version takes over from here.
             updates.Leave += () => Dispatcher.UIThread.Post(() => desktop.Shutdown());
-            var window = new MainWindow(bench, new Access(), updates);
+            var window = new MainWindow(grove, new Access(), updates);
             _ = updates.KeepLookingAsync();
             void Open()
             {
@@ -44,14 +44,14 @@ internal sealed class App : Application
             _ = Program.ListenForSecondStart(() => Dispatcher.UIThread.Post(Open));
             // The product is Windows only, and not every Linux desktop has a place for the icon.
             if (OperatingSystem.IsWindows())
-                KeepInTray(desktop, window, bench, Open);
+                KeepInTray(desktop, window, grove, Open);
             store.Save(setup);
             desktop.MainWindow = window;
             var clock = new DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
-            clock.Tick += async (_, _) => await bench.Check();
+            clock.Tick += async (_, _) => await grove.Check();
             clock.Start();
             var watch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            watch.Tick += (_, _) => bench.Watch();
+            watch.Tick += (_, _) => grove.Watch();
             watch.Start();
             var connected = false;
             window.Opened += async (_, _) =>
@@ -67,7 +67,7 @@ internal sealed class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private void KeepInTray(IClassicDesktopStyleApplicationLifetime desktop, Window window, Workbench bench, Action open)
+    private void KeepInTray(IClassicDesktopStyleApplicationLifetime desktop, Window window, Grove grove, Action open)
     {
         var show = new NativeMenuItem();
         var quit = new NativeMenuItem();
@@ -84,14 +84,14 @@ internal sealed class App : Application
         void Follow()
         {
             (show.Header, quit.Header) = (Texts.T("Open Treetop", "Treetop öffnen"), Texts.T("Quit", "Beenden"));
-            icon.IsVisible = bench.Setup.Tray;
+            icon.IsVisible = grove.Setup.Tray;
         }
-        bench.Edit += Follow;
+        grove.Edit += Follow;
         Follow();
         window.Closing += (_, e) =>
         {
             // Only your own close button hides it: an update, Quit and shutting down Windows really end it.
-            if (bench.Setup.Tray && e.CloseReason == WindowCloseReason.WindowClosing)
+            if (grove.Setup.Tray && e.CloseReason == WindowCloseReason.WindowClosing)
             {
                 e.Cancel = true;
                 window.Hide();

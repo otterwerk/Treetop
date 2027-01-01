@@ -11,11 +11,13 @@ using static Treetop.Look;
 
 namespace Treetop;
 
-internal enum Page { Versions, Rules, Changes, Steps, Setup }
+internal enum Page { Versions, Rules, Changes, Steps, Products, Setup }
 
 internal sealed partial class MainWindow : Window
 {
-    private readonly Workbench _bench;
+    private readonly Grove _grove;
+    /// <summary>The product whose rules, order and changes the pages show.</summary>
+    private Workbench _bench;
     private readonly StackPanel _nav = new() { Spacing = 4 };
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;
@@ -24,9 +26,9 @@ internal sealed partial class MainWindow : Window
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
     private Build? _deleting;
 
-    public MainWindow(Workbench bench, IAccess access, Updates? updates = null)
+    public MainWindow(Grove grove, IAccess access, Updates? updates = null)
     {
-        (_bench, _access, _updates) = (bench, access, updates);
+        (_grove, _bench, _access, _updates) = (grove, grove.Benches[0], access, updates);
         Title = "Treetop";
         (Width, Height, MinWidth, MinHeight) = (1040, 700, 860, 560);
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
@@ -74,14 +76,14 @@ internal sealed partial class MainWindow : Window
         }
 
         // Only the list of versions changes on its own. Other pages are not drawn again while you type in them.
-        _bench.Changed += Redraw;
-        _bench.Changed += Pose;
-        _bench.Progressed += Redraw;
+        _grove.Changed += Redraw;
+        _grove.Changed += Pose;
+        _grove.Progressed += Redraw;
         Closed += (_, _) =>
         {
-            _bench.Changed -= Redraw;
-            _bench.Changed -= Pose;
-            _bench.Progressed -= Redraw;
+            _grove.Changed -= Redraw;
+            _grove.Changed -= Pose;
+            _grove.Progressed -= Redraw;
         };
         Pose();
         Draw();
@@ -99,9 +101,12 @@ internal sealed partial class MainWindow : Window
     private void Show(Page page)
     {
         (_shown, _deleting) = (page, null);
-        // The folder for the versions may have been changed in the settings.
+        // The folder for the versions or a product's project may have been changed.
         if (page == Page.Versions)
-            _bench.Look();
+        {
+            _grove.Look();
+            _ = Reconnect();
+        }
         Draw();
         _scroll.Offset = default;
     }
@@ -109,12 +114,15 @@ internal sealed partial class MainWindow : Window
     private void Draw()
     {
         _nav.Children.Clear();
+        if (_grove.Benches.Count > 1)
+            _nav.Children.Add(ProductPick());
         foreach (var (page, text) in new[]
         {
             (Page.Versions, Texts.T("Versions", "Versionen")),
             (Page.Rules, Texts.T("Auto download", "Automatisch laden")),
             (Page.Changes, Texts.T("Before start", "Vor dem Start")),
             (Page.Steps, Texts.T("Start order", "Startreihenfolge")),
+            (Page.Products, Texts.T("Products", "Produkte")),
             (Page.Setup, Texts.T("Settings", "Einstellungen")),
         })
         {
@@ -139,6 +147,7 @@ internal sealed partial class MainWindow : Window
             Page.Rules => Rules(),
             Page.Changes => ChangesPage(),
             Page.Steps => Steps(),
+            Page.Products => Products(),
             _ => Setup(),
         };
         content.Margin = new(24, 20);

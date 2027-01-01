@@ -16,7 +16,7 @@ internal sealed partial class MainWindow
 
     private void Pose()
     {
-        var pose = _bench.Busy ? "ladder" : _bench.Builds.Any(b => b.State == State.Downloading) ? "water" : "rake";
+        var pose = _grove.Benches.Any(b => b.Busy) ? "ladder" : _grove.Benches.Any(b => b.Builds.Any(x => x.State == State.Downloading)) ? "water" : "rake";
         if (pose.Equals(_otter.Tag))
             return;
         if (!_poses.TryGetValue(pose, out var picture))
