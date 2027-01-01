@@ -127,6 +127,7 @@ public sealed class WindowTests
     [Fact]
     public Task A_second_product_is_added_and_listed() => On(async (w, bench) =>
     {
+        bench.Product.Organization = "contoso";
         Click(w, "NavProducts");
         Click(w, "AddProduct");
         // Cancelled, it is forgotten again.

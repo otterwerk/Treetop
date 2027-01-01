@@ -117,7 +117,7 @@ internal sealed partial class MainWindow
     private DockPanel Foot(Button next, Button? skip = null)
     {
         var at = _wizard!.Value;
-        var back = _adding && (at == 1 || at == 2 && _grove.Setup.Organization.Length > 0)
+        var back = _adding && (at == 1 || at == 2 && _grove.Setup.OrganizationOf(_bench.Product).Length > 0)
             ? Button("WizardCancel", Texts.T("Cancel", "Abbrechen"), CancelWizard)
             : Button("WizardBack", Texts.T("Back", "Zurück"), () => Step(at - 1));
         back.IsVisible = at > 0;
