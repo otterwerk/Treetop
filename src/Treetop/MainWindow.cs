@@ -114,7 +114,7 @@ internal sealed partial class MainWindow : Window
         Under();
         void Under()
         {
-            side.Margin = new(10, bar.IsVisible ? 64 : 12, 10, 4);
+            side.Margin = new(10, bar.IsVisible ? 96 : 12, 10, 4);
             _scroll.Margin = new(0, bar.IsVisible ? 16 : 0, 0, 0);
         }
 
