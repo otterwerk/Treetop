@@ -1,6 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
-using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Layout;
 using Avalonia.Media;
 using static Treetop.Look;
@@ -36,7 +34,7 @@ internal sealed partial class MainWindow
                 {
                     _filter = line;
                     Show(Page.Versions);
-                }, at));
+                }));
                 at++;
             }
             _nav.Children.Add(Bud("AddBranch", Texts.T("+ Release line", "+ Release-Linie"), () => OpenSetUp("builds")));
@@ -51,66 +49,33 @@ internal sealed partial class MainWindow
                 {
                     Choose(other);
                     Show(Page.Versions);
-                }, at));
+                }));
                 at++;
             }
         }
         _nav.Children.Add(Bud("AddProduct", Texts.T("+ Add a product", "+ Produkt dazu"), () => StartWizard(adding: true)));
     }
 
-    /// <summary>A clump of leaves, drawn in a box of 100 by 40 and stretched over its words.</summary>
-    private static readonly Geometry Clump = Geometry.Parse(
-        "M13 7C17 0 31 -2 39 4C46 -2 63 -3 71 4C82 0 97 6 95 15C103 19 101 32 89 33C87 41 70 43 61 37C53 44 36 43 30 36C19 42 3 36 6 27C-3 22 0 8 13 7Z");
-
-    /// <summary>A branch that forks from the trunk and carries a clump of leaves with its name.</summary>
-    private static Panel Branch(string name, string title, string? state, bool on, Action go, int at)
+    /// <summary>A leaf on the tree, with the twig it grows on.</summary>
+    private static DockPanel Branch(string name, string title, string? state, bool on, Action go)
     {
-        const double Wide = 106;
-        const double high = 66;
-        var left = at % 2 == 0 ? 0d : 10d;
-
-        // From the trunk, which stands at 126, up into the leaves: thick where it starts.
-        var middle = high / 2 + 2;
-        var wood = new Path
-        {
-            Data = Geometry.Parse(FormattableString.Invariant(
-                $"M138 {high - 6}C124 {high - 16} 118 {middle + 2} {left + 70} {middle - 2}L{left + 70} {middle + 8}C108 {middle + 14} 118 {high + 4} 138 {high + 20}Z")),
-        }.Paint(Shape.FillProperty, "BarkLit");
-        var behind = Leaves(on ? "Leaf" : "LeafLit", left - 3, 0);
-        var front = Leaves(on ? "NavOn" : "Leaf", left + 1, 3);
-
-        var ink = on ? Look.Paint("#132A1E") : Look.Paint("#F4F9F1");
-        var words = Column(0, new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center });
+        var words = Column(0, new TextBlock { Text = title, FontSize = 14, FontWeight = on ? FontWeight.Bold : FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
         if (state is not null)
-            words.Children.Add(new TextBlock { Text = state, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center });
-        var button = Button(name, "", go);
-        button.Content = words;
-        (button.Width, button.Height, button.Padding, button.MinHeight) = (Wide - 8, high - 10, new(6, 0), 0);
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.VerticalAlignment = VerticalAlignment.Top;
-        button.HorizontalContentAlignment = HorizontalAlignment.Center;
-        button.Margin = new(left + 4, 4, 0, 0);
-        (button.Background, button.BorderThickness, button.Foreground) = (Brushes.Transparent, new(0), ink);
-        foreach (var key in new[] { "PointerOver", "Pressed" })
-        {
-            button.Resources["ButtonBackground" + key] = Brushes.Transparent;
-            button.Resources["ButtonBorderBrush" + key] = Brushes.Transparent;
-            button.Resources["ButtonForeground" + key] = ink;
-        }
-        // The leaves light up instead.
-        if (!on)
-        {
-            button.PointerEntered += (_, _) => front.Paint(Shape.FillProperty, "LeafLit");
-            button.PointerExited += (_, _) => front.Paint(Shape.FillProperty, "Leaf");
-        }
-        button.Say(state is null ? title : $"{title}, {state}");
-        return new Panel { Height = high, Children = { wood, behind, front, button } };
-
-        Path Leaves(string color, double x, double y) => new Path
-        {
-            Data = Clump, Stretch = Stretch.Fill, Width = Wide, Height = high - 8, IsHitTestVisible = false,
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new(x + 2, y, 0, 0),
-        }.Paint(Shape.FillProperty, color);
+            words.Children.Add(new TextBlock { Text = state, FontSize = 12, Opacity = .8, TextTrimming = TextTrimming.CharacterEllipsis });
+        var leaf = Button(name, "", go);
+        leaf.Content = words;
+        leaf.HorizontalAlignment = HorizontalAlignment.Stretch;
+        leaf.HorizontalContentAlignment = HorizontalAlignment.Left;
+        (leaf.CornerRadius, leaf.Padding, leaf.BorderThickness) = (new(14, 4, 14, 4), new(11, 5), new(1));
+        leaf.BorderBrush = Look.Paint("#30FFFFFF");
+        leaf.Say(state is null ? title : $"{title}, {state}");
+        if (on)
+            leaf.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
+        else
+            leaf.Paint(BackgroundProperty, "Leaf").Foreground = Look.Paint("#F4F9F1");
+        var twig = new Border { Width = 12, Height = 6, CornerRadius = new(3, 0, 0, 3), VerticalAlignment = VerticalAlignment.Center }.Paint(Border.BackgroundProperty, "BarkLit");
+        DockPanel.SetDock(twig, Dock.Left);
+        return new DockPanel { Margin = new(0, 0, 14, 0), Children = { twig, leaf } };
     }
 
     /// <summary>Something still to grow: a small bud below the branches.</summary>
