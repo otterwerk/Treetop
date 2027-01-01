@@ -25,21 +25,21 @@ and rakes when all is quiet.
 
 ## What it does
 
+- Looks after several products, each with its own builds, and you say which may run at the same time.
 - Downloads new pipeline runs on its own, filtered by pipeline, branch and run tag.
 - Lists the versions on your PC, grouped by release line, and starts or switches with one click.
 - Can keep a fixed folder, such as `C:\Product`, linked to the running version.
 - Lets a release line differ: change, add or switch off single steps and changes, start in its own order, and keep the rest from the default.
 - Starts your programs in the right order and stops them again, with Ctrl+C for command lines.
 - Asks for administrator rights once while it runs, for the programs and changes that need them.
-- Unpacks zips in zips, and before each start sets values in JSON files, replaces text in files such as those in ProgramData, sets registry values, copies your own files over the build or runs your script.
+- Unpacks zips in zips, and before each start sets values in JSON files, replaces text in files such as those in ProgramData, sets registry values, copies your own files over the build or runs your script with parameters. Values in a settings file are clicked right in the file.
 - Shares its rules and start order with colleagues in a setup file.
 - Stays by the clock when you close the window. You can switch the tray icon off.
 
 ## Set it up
 
 1. Install `Treetop-x.y.z-x64.msi` from the [releases](https://github.com/otterwerk/Treetop/releases). It is not signed, so Windows SmartScreen warns on first run.
-2. Under Settings, paste the address of your Azure DevOps project and a personal access token with "Build: Read".
-3. Add a rule under Auto download and your programs under Start order.
+2. Treetop walks you through your first product: your Azure DevOps organization, a personal access token with "Build: Read", the pipeline you want builds from, and what should start.
 
 ## Build it
 

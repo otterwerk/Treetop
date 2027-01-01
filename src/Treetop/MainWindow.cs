@@ -16,6 +16,8 @@ internal enum Page { Versions, Rules, Changes, Steps, Products, Setup }
 internal sealed partial class MainWindow : Window
 {
     private readonly Grove _grove;
+    private readonly Control _trunk;
+    private readonly Control _crown, _plainName, _bar;
     /// <summary>The product whose rules, order and changes the pages show.</summary>
     private Workbench _bench;
     private readonly StackPanel _nav = new() { Spacing = 4 };
@@ -44,7 +46,8 @@ internal sealed partial class MainWindow : Window
             side.Children.Add(news);
         }
         side.Children.Add(_otter);
-        var nav = new Border { Child = new Panel { Children = { Tree.Trunk(), side } } }.Paint(Border.BackgroundProperty, "Nav");
+        _trunk = Tree.Trunk();
+        var nav = new Border { Child = new Panel { Children = { _trunk, side } } }.Paint(Border.BackgroundProperty, "Nav");
 
         _scroll = new ScrollViewer { Content = _page, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         DockPanel.SetDock(nav, Dock.Left);
@@ -59,9 +62,16 @@ internal sealed partial class MainWindow : Window
         bar.Background = Brushes.Transparent;
         var crown = Tree.Crown();
         Content = null;
-        Content = new Panel { Children = { inside, crown } };
+        var plain = new TextBlock { Text = "Treetop", FontFamily = Look.Head, FontSize = 16, Margin = new(208, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, IsVisible = false };
+        Content = new Panel { Children = { inside, crown, plain } };
+        (_crown, _plainName) = (crown, plain);
         // Where the desktop draws its own title bar there is no crown, and the menu starts at the top.
-        crown[!IsVisibleProperty] = bar[!IsVisibleProperty];
+        _bar = bar;
+        bar.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty)
+                Crowned();
+        };
         crown[!MarginProperty] = inside[!MarginProperty]; // on Linux the window includes its shadow
         bar.PropertyChanged += (_, e) =>
         {
@@ -85,13 +95,27 @@ internal sealed partial class MainWindow : Window
             _grove.Changed -= Pose;
             _grove.Progressed -= Redraw;
         };
-        Pose();
-        Draw();
+        if (!_grove.Setup.Welcomed && _grove.Setup.Organization.Length == 0 && _grove.Benches is [{ } only]
+            && only.Rules.Count == 0 && only.Steps.Count == 0 && only.Builds.Count == 0)
+            StartWizard(adding: false);
+        else
+        {
+            Pose();
+            Draw();
+        }
+    }
+
+    /// <summary>The crown is there with the title bar, once the tree is grown.</summary>
+    private void Crowned()
+    {
+        var grown = _wizard is null or 6;
+        _crown.IsVisible = _bar.IsVisible && grown;
+        _plainName.IsVisible = _bar.IsVisible && !grown;
     }
 
     private void Redraw()
     {
-        if (_shown == Page.Versions)
+        if (_wizard is { } step ? step == 3 : _shown == Page.Versions)
             Draw();
     }
 
@@ -114,6 +138,13 @@ internal sealed partial class MainWindow : Window
     private void Draw()
     {
         _nav.Children.Clear();
+        Tree.Grow(_trunk, _wizard);
+        Crowned();
+        if (_wizard is not null)
+        {
+            DrawWizard();
+            return;
+        }
         if (_grove.Benches.Count > 1)
             _nav.Children.Add(ProductPick());
         foreach (var (page, text) in new[]

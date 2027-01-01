@@ -16,7 +16,7 @@ internal sealed partial class MainWindow
 
     private void Pose()
     {
-        var pose = _grove.Benches.Any(b => b.Busy) ? "ladder" : _grove.Benches.Any(b => b.Builds.Any(x => x.State == State.Downloading)) ? "water" : "rake";
+        var pose = _wizard is { } step ? step == 6 ? "glad" : "water" : _grove.Benches.Any(b => b.Busy) ? "ladder" : _grove.Benches.Any(b => b.Builds.Any(x => x.State == State.Downloading)) ? "water" : "rake";
         if (pose.Equals(_otter.Tag))
             return;
         if (!_poses.TryGetValue(pose, out var picture))
@@ -25,6 +25,7 @@ internal sealed partial class MainWindow
         (_otter.Height, _otter.Margin) = pose switch
         {
             "ladder" => (199d, new Avalonia.Thickness(20, 0, 0, 0)),
+            "glad" => (165d, new Avalonia.Thickness(0)),
             "water" => (158d, new Avalonia.Thickness(-6, 0, 0, 0)),
             _ => (165d, new Avalonia.Thickness(-2, 0, 0, -7)),
         };

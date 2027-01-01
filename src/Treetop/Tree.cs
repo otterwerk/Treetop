@@ -1,9 +1,11 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Path = Avalonia.Controls.Shapes.Path;
 using static Treetop.Look;
 
@@ -20,11 +22,17 @@ internal static class Tree
 
     private static Path Part(string color) => new Path().Paint(Shape.FillProperty, color);
 
+    /// <summary>How far the tree is along at each step of the first start.</summary>
+    private static readonly double[] Grown = [0, .24, .34, .46, .6, .76, 1];
+
     /// <summary>Fills the sidebar. The branches stay at the top and the roots at the bottom, however tall the window is.</summary>
     public static Control Trunk()
     {
         var (dark, light, ground) = (Part("Bark"), Part("BarkLit"), Part("Leaf"));
-        var tree = new Canvas { Name = "Trunk", ClipToBounds = true, IsHitTestVisible = false, Children = { dark, light, ground } };
+        var young = new Canvas { Name = "Young", IsVisible = false, Children = { Circle(82, 100, 66, "LeafLit"), Circle(194, 92, 62, "Leaf"), Circle(138, 54, 88, "LeafLit"), Circle(160, 106, 46, "Leaf") } };
+        var grows = new Canvas { Name = "Grows", Children = { dark, light, young } };
+        var sprout = new Canvas { Name = "Sprout", IsVisible = false };
+        var tree = new Canvas { Name = "Trunk", ClipToBounds = true, IsHitTestVisible = false, Children = { grows, sprout, ground } };
         tree.SizeChanged += (_, e) =>
         {
             var height = e.NewSize.Height;
@@ -33,8 +41,35 @@ internal static class Tree
             dark.Data = Draw(Middle, Y, "M-92 700C-60 682 -48 646 -46 590C-40 470 -38 300 -40 200C-42 130 -56 100 -84 74L-50 50C-24 72 -10 90 -4 112C4 84 22 62 56 48L80 78C52 96 40 130 40 200C38 300 40 470 46 590C48 646 62 682 96 700Z");
             light.Data = Draw(Middle, Y, "M6 98C16 76 32 60 56 48L80 78C52 96 40 130 40 200C38 300 40 470 46 590C48 646 62 682 96 700L26 700C14 660 8 590 8 500Z");
             ground.Data = Draw(0, Y, "M0 700L0 692C32 684 70 684 105 690C140 696 178 696 210 690L210 700Z");
+            grows.RenderTransformOrigin = new(Middle, height, RelativeUnit.Absolute);
+            sprout.Children.Clear();
+            var stem = Part("LeafLit");
+            stem.Data = Draw(Middle, y => height - (700 - y), "M-2 690L-2 664L2 664L2 690ZM0 668C-14 670 -20 662 -21 654C-9 652 -1 657 0 668ZM0 666C13 667 20 659 21 650C9 649 0 654 0 666Z");
+            sprout.Children.Add(stem);
         };
         return tree;
+
+        static Ellipse Circle(double x, double y, double radius, string color)
+        {
+            var circle = new Ellipse { Width = radius * 2, Height = radius * 2 }.Paint(Shape.FillProperty, color);
+            Canvas.SetLeft(circle, x - radius);
+            Canvas.SetTop(circle, y - radius);
+            return circle;
+        }
+    }
+
+    /// <summary>Lets the tree stand as tall as the step of the first start, or fully grown without one.</summary>
+    public static void Grow(Control trunk, int? step)
+    {
+        var parts = (Canvas)trunk;
+        var grows = (Canvas)parts.Children[0];
+        grows.Transitions ??= [new TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromSeconds(.6) }];
+        var size = step is { } at ? Grown[at] : 1;
+        // No tree yet at the first step, only a sprout.
+        grows.IsVisible = size > 0;
+        parts.Children[1].IsVisible = step == 0;
+        grows.Children[2].IsVisible = step is > 0 and < 6;
+        grows.RenderTransform = TransformOperations.Parse(FormattableString.Invariant($"scale({(size > 0 ? size : .2)})"));
     }
 
     /// <summary>The crown over the whole title bar, with the app's name in it. It lets the mouse through.</summary>

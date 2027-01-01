@@ -82,6 +82,8 @@ public sealed class Setup
     /// <summary>An icon by the clock. With it, closing the window leaves Treetop running there.</summary>
     public bool Tray { get; set; } = true;
     public List<Product> Products { get; set; } = [];
+    /// <summary>The first start is done or was skipped.</summary>
+    public bool Welcomed { get; set; }
     /// <summary>The pairs of products that may run at the same time, as their ids: "a|b".</summary>
     public List<string> Together { get; set; } = [];
 
