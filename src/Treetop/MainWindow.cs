@@ -100,7 +100,7 @@ internal sealed partial class MainWindow : Window
 
     private void Show(Page page)
     {
-        (_shown, _deleting) = (page, null);
+        (_shown, _deleting, _picking) = (page, null, false);
         // The folder for the versions or a product's project may have been changed.
         if (page == Page.Versions)
         {

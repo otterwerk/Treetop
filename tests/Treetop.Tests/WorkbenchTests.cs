@@ -435,6 +435,13 @@ public sealed class WorkbenchTests
     }
 
     [Fact]
+    public void Parameters_keep_a_folder_with_a_space_in_one_piece()
+    {
+        Assert.Equal(["-path", @"C:\My Builds\1.0", "-name", "Shop 1.0", ""],
+            Changes.Parameters("-path {folder}  -name \"{product} {version}\" \"\"", @"C:\My Builds\1.0", "main", "1.0", "Shop"));
+    }
+
+    [Fact]
     public void The_setup_comes_back_as_it_was()
     {
         var store = new Store(Directory.CreateTempSubdirectory("treetop-data-").FullName);

@@ -164,10 +164,45 @@ public sealed class WindowTests
     });
 
     [Fact]
+    public Task A_value_is_clicked_in_a_settings_file_of_the_build() => On(async (w, bench) =>
+    {
+        var build = bench.Builds.MaxBy(b => b.Run)!;
+        await bench.Download(build);
+        var file = Path.Combine(bench.FolderOf(build), "Server", "appsettings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{"ConnectionStrings":{"Main":"Server=a","Port":5},"List":[1]}""");
+        Click(w, "NavChanges");
+        Click(w, "AddJsonValue");
+        Find<TextBox>(w, "Setting0").Text = "Server=b";
+        Find<TextBox>(w, "NewKey").Text = "ConnectionStrings:Port:Low";
+        Click(w, "AddKey");
+        Assert.Contains("nothing can go under it", Words(w));
+        Find<TextBox>(w, "NewKey").Text = "Logging:Level";
+        Find<TextBox>(w, "NewValue").Text = "Debug";
+        Click(w, "AddKey");
+        Shot(w, "settings-file");
+        Click(w, "AddPicked");
+        Assert.Equal(["ConnectionStrings:Main=Server=b", "Logging:Level=Debug"], bench.Product.Changes.Select(c => c.Key + "=" + c.Value));
+        Assert.All(bench.Product.Changes, c => Assert.Equal(Path.Combine("Server", "appsettings.json"), c.Target));
+        Click(w, "AddScript");
+        Find<TextBox>(w, "Target2").Text = "prepare.ps1";
+        Click(w, "Chip2_0");
+        Assert.Equal("{folder}", bench.Product.Changes[2].Value);
+        Assert.Contains("Treetop will call: prepare.ps1", Words(w));
+        Shot(w, "before-start");
+    });
+
+    [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
     {
         Click(w, "NavChanges");
-        foreach (var kind in Enum.GetValues<ChangeKind>())
+        Click(w, "AddJsonValue");
+        Find<TextBox>(w, "SettingsPath").Text = "appsettings.json";
+        Find<TextBox>(w, "NewKey").Text = "Logging:Level";
+        Find<TextBox>(w, "NewValue").Text = "Debug";
+        Click(w, "AddKey");
+        Click(w, "AddPicked");
+        foreach (var kind in Enum.GetValues<ChangeKind>().Where(k => k != ChangeKind.JsonValue))
             Click(w, "Add" + kind);
         Assert.Equal(4, bench.Product.Changes.Count);
         foreach (var page in new[] { "Rules", "Changes", "Steps", "Setup" })
