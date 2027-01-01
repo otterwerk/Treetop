@@ -22,29 +22,100 @@ public sealed class Change : IItem
     public string Target { get; set; } = "";
     /// <summary>The setting in a JSON file ("ConnectionStrings:Default"), the text to find, or the registry value's name.</summary>
     public string Key { get; set; } = "";
+    /// <summary>For a script, the parameters it is called with.</summary>
     public string Value { get; set; } = "";
     /// <summary>The value goes into the setup file for colleagues. Off, because it may be a password.</summary>
     public bool ShareValue { get; set; }
 }
 
-/// <summary>Makes the changes. {build}, {line} and {version} stand for the folder, release line and name of the version.</summary>
+/// <summary>
+/// Makes the changes. {folder} (or {build}), {line}, {version} and {product} stand for the version's folder, its
+/// release line, its name and the product.
+/// </summary>
 public static class Changes
 {
-    public static string Fill(string text, string folder, string line, string version) =>
-        text.Replace("{build}", folder).Replace("{line}", line).Replace("{version}", version);
+    public static string Fill(string text, string folder, string line, string version, string product = "") =>
+        text.Replace("{folder}", folder).Replace("{build}", folder).Replace("{line}", line).Replace("{version}", version).Replace("{product}", product);
+
+    /// <summary>
+    /// The parameters of a script, one by one: split at spaces outside quotes, then filled in, so a folder with a
+    /// space in it stays one parameter.
+    /// </summary>
+    public static List<string> Parameters(string text, string folder, string line, string version, string product)
+    {
+        var parts = new List<string>();
+        var part = new StringBuilder();
+        bool quoted = false, any = false;
+        foreach (var c in text + " ")
+        {
+            if (c == '"')
+                (quoted, any) = (!quoted, true);
+            else if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (any)
+                    parts.Add(Fill(part.ToString(), folder, line, version, product));
+                part.Clear();
+                any = false;
+            }
+            else
+            {
+                part.Append(c);
+                any = true;
+            }
+        }
+        return parts;
+    }
+
+    /// <summary>
+    /// The settings of a JSON file from top to bottom, as "Section:Name" with how deep they are. A section has no
+    /// value. Lists are left out, they can't be set one by one. Null when the text is not a JSON object.
+    /// </summary>
+    public static List<(string Key, int Depth, string? Value)>? Settings(string text)
+    {
+        JsonNode? root;
+        try
+        {
+            root = JsonNode.Parse(text, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if (root is not JsonObject top)
+                return null;
+            var all = new List<(string, int, string?)>();
+            void Walk(JsonObject section, string path, int depth)
+            {
+                foreach (var (name, node) in section)
+                {
+                    var key = path + name;
+                    if (node is JsonObject inner)
+                    {
+                        all.Add((key, depth, null));
+                        Walk(inner, key + ":", depth + 1);
+                    }
+                    else if (node is not JsonArray)
+                        all.Add((key, depth, node?.GetValueKind() == JsonValueKind.String ? node.GetValue<string>() : node?.ToJsonString() ?? "null"));
+                }
+            }
+            Walk(top, "", 0);
+            return all;
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The changes for one version, with everything filled in and paths made full.</summary>
-    public static List<Change> For(IEnumerable<Change> all, string folder, string line, string version) =>
+    public static List<Change> For(IEnumerable<Change> all, string folder, string line, string version, string product = "") =>
     [
         .. all.Where(c => c.On && c.Target.Trim().Length > 0).Select(c =>
         {
-            var target = Fill(c.Target.Trim(), folder, line, version);
+            var target = Fill(c.Target.Trim(), folder, line, version, product);
             if (c.Kind != ChangeKind.Registry)
             {
                 target = Environment.ExpandEnvironmentVariables(target).Replace('\\', Path.DirectorySeparatorChar);
                 target = Path.GetFullPath(target, folder);
             }
-            return new Change { Kind = c.Kind, Target = target, Key = c.Key, Value = Fill(c.Value, folder, line, version) };
+            // A script's parameters are filled in one by one, when it runs.
+            var value = c.Kind == ChangeKind.Script ? c.Value : Fill(c.Value, folder, line, version, product);
+            return new Change { Kind = c.Kind, Target = target, Key = c.Key, Value = value };
         }),
     ];
 
@@ -173,7 +244,7 @@ public static class Changes
     }
 
     /// <summary>Runs a script in a window of its own and waits for it.</summary>
-    public static async Task Run(string script, string folder, string line, string version, CancellationToken stop)
+    public static async Task Run(string script, string parameters, string folder, string line, string version, string product, CancellationToken stop)
     {
         if (!File.Exists(script))
             throw new IOException(Texts.T($"There is no script {script}.", $"Das Skript {script} gibt es nicht."));
@@ -182,6 +253,8 @@ public static class Changes
         if (powershell)
             foreach (var part in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script })
                 info.ArgumentList.Add(part);
+        foreach (var parameter in Parameters(parameters, folder, line, version, product))
+            info.ArgumentList.Add(parameter);
         info.Environment["TREETOP_BUILD"] = folder;
         info.Environment["TREETOP_LINE"] = line;
         info.Environment["TREETOP_VERSION"] = version;

@@ -254,12 +254,12 @@ public sealed class Workbench(Product product, IProcesses processes)
     private async Task MakeChanges(Build build, string folder, CancellationToken stop)
     {
         var admin = new List<Change>();
-        foreach (var change in Changes.For(ChangesOf(build.Line).Where(c => c.Origin != Origin.Off).Select(c => c.Item), folder, build.Line, build.Name))
+        foreach (var change in Changes.For(ChangesOf(build.Line).Where(c => c.Origin != Origin.Off).Select(c => c.Item), folder, build.Line, build.Name, Product.Name))
         {
             stop.ThrowIfCancellationRequested();
             if (change.Kind == ChangeKind.Script)
             {
-                await Changes.Run(change.Target, folder, build.Line, build.Name, stop);
+                await Changes.Run(change.Target, change.Value, folder, build.Line, build.Name, Product.Name, stop);
                 continue;
             }
             try

@@ -29,6 +29,7 @@ internal sealed partial class MainWindow
     private void Choose(Workbench bench)
     {
         _bench = bench;
+        _picking = false;
         (_line, _typedPlace, _typedToken, _connectProblem, _picked, _shared) = ("", "", "", null, null, null);
     }
 
