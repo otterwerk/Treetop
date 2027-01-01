@@ -9,47 +9,29 @@ internal sealed partial class MainWindow
 {
     private StackPanel Versions()
     {
-        var checking = _grove.Benches.Any(b => b.Checking);
-        var check = Button("Check", checking ? Texts.T("Checking…", "Prüft…") : Texts.T("Check now", "Jetzt prüfen"), () => _ = _grove.Check());
-        check.IsEnabled = _grove.Benches.Any(b => b.Source is not null) && !checking;
-        var several = _grove.Benches.Count > 1;
-        var line1 = several
-            ? Texts.T("One version of each product runs at a time.", "Von jedem Produkt läuft immer nur eine Version.")
-            : Texts.T("One version runs at a time.", "Es läuft immer nur eine Version.");
-        if (_grove.Benches.Max(b => b.Checked) is { } at)
+        var bench = _bench;
+        var check = Button("Check", bench.Checking ? Texts.T("Checking…", "Prüft…") : Texts.T("Check now", "Jetzt prüfen"), () => _ = bench.Check());
+        check.IsEnabled = bench.Source is not null && !bench.Checking;
+        var line1 = Texts.T("One version runs at a time.", "Es läuft immer nur eine Version.");
+        if (bench.Checked is { } at)
             line1 += " " + Texts.T($"Checked at {at:HH:mm}.", $"Geprüft um {at:HH:mm}.");
         var page = Column(10, Head(Texts.T("Versions", "Versionen"), line1, check));
         if (_grove.Note is { } note)
             page.Children.Add(Card(Label(note, 14)));
-        for (var p = 0; p < _grove.Benches.Count; p++)
-            Of(page, _grove.Benches[p], p);
-        return page;
-    }
-
-    /// <summary>One product on the list of versions. Control names of further products start with their number.</summary>
-    private void Of(StackPanel page, Workbench bench, int p)
-    {
-        var tag = p == 0 ? "" : $"{p}_";
-        if (_grove.Benches.Count > 1)
-        {
-            var name = Heading(bench.Product.Name, 18);
-            name.Margin = new(2, 10, 0, 0);
-            page.Children.Add(name);
-        }
         if (bench.Problem is { } problem)
             page.Children.Add(Card(Label(problem, 14, color: "Warn"), "Bg", "Warn"));
         if (bench.Source is null)
-            page.Children.Add(Empty(tag, Texts.T("Connect to Azure DevOps to get your builds.", "Verbinde Azure DevOps, um deine Builds zu bekommen."), bench, Page.Setup, Texts.T("Open settings", "Einstellungen öffnen")));
+            page.Children.Add(Empty(Texts.T("Connect to Azure DevOps to get your builds.", "Verbinde Azure DevOps, um deine Builds zu bekommen."), Page.Product, Texts.T("Open product settings", "Produkteinstellungen öffnen")));
         else if (bench.Rules.Count == 0)
-            page.Children.Add(Empty(tag, Texts.T("Say which pipeline runs you want.", "Sag, welche Pipeline-Läufe du willst."), bench, Page.Rules, Texts.T("Add a release line", "Release-Linie anlegen")));
+            page.Children.Add(Empty(Texts.T("Say which pipeline runs you want.", "Sag, welche Pipeline-Läufe du willst."), Page.Rules, Texts.T("Add a release line", "Release-Linie anlegen")));
         if (bench.Running is { } running)
-            page.Children.Add(Now(bench, running, tag));
+            page.Children.Add(Now(bench, running));
         // Release lines in the order of their rules, the newest run first.
         foreach (var line in bench.Builds.OrderByDescending(b => b.Run).GroupBy(b => b.Line).OrderBy(g => bench.Rules.FindIndex(r => r.Folder == g.Key)))
         {
             var rows = Column(0);
             foreach (var build in line)
-                rows.Children.Add(BuildRow(bench, build, tag + bench.Builds.IndexOf(build), rows.Children.Count > 0));
+                rows.Children.Add(BuildRow(bench, build, bench.Builds.IndexOf(build), rows.Children.Count > 0));
             var card = Card(rows);
             card.Padding = new(14, 2);
             var title = Heading(line.Key, 14);
@@ -57,19 +39,20 @@ internal sealed partial class MainWindow
             page.Children.Add(title);
             page.Children.Add(card);
         }
+        return page;
     }
 
-    private Border Empty(string tag, string text, Workbench bench, Page to, string button) =>
-        Card(Column(8, Label(text), Left(Button(tag + "Empty", button, () => { _bench = bench; Show(to); }, main: true))));
+    private Border Empty(string text, Page to, string button) =>
+        Card(Column(8, Label(text), Left(Button("Empty", button, () => Show(to), main: true))));
 
-    private Border Now(Workbench bench, Build running, string tag)
+    private Border Now(Workbench bench, Build running)
     {
         var buttons = Row(8,
-            Button(tag + "Restart", Texts.T(tag + "Restart", "Neu starten"), () => _ = bench.Start(running)),
-            Button(tag + "StopAll", Texts.T("Stop all", "Alle beenden"), () => _ = bench.Stop()));
+            Button("Restart", Texts.T("Restart", "Neu starten"), () => _ = bench.Start(running)),
+            Button("StopAll", Texts.T("Stop all", "Alle beenden"), () => _ = bench.Stop()));
         buttons.Children[0].IsEnabled = !bench.Busy;
         if (bench.Stuck)
-            buttons.Children.Add(Button(tag + "ForceStop", Texts.T("Force stop", "Hart beenden"), () => _ = bench.Stop(hard: true)));
+            buttons.Children.Add(Button("ForceStop", Texts.T("Force stop", "Hart beenden"), () => _ = bench.Stop(hard: true)));
         buttons.HorizontalAlignment = HorizontalAlignment.Right;
         var parts = new WrapPanel { ItemSpacing = 16, LineSpacing = 4 };
         foreach (var step in bench.StepsOf(bench.Product.RunningLine).Where(s => s.Origin != Origin.Off).Select(s => s.Item).Where(s => s.Name.Length > 0))
@@ -83,7 +66,7 @@ internal sealed partial class MainWindow
         return Card(Column(8, top, parts), "Bg", "Go");
     }
 
-    private DockPanel BuildRow(Workbench bench, Build build, string at, bool lineAbove)
+    private DockPanel BuildRow(Workbench bench, Build build, int at, bool lineAbove)
     {
         var running = build == bench.Running;
         var status = build.State switch

@@ -11,7 +11,7 @@ using static Treetop.Look;
 
 namespace Treetop;
 
-internal enum Page { Versions, Rules, Changes, Steps, Products, Setup }
+internal enum Page { Versions, Rules, Changes, Steps, Product, Setup }
 
 internal sealed partial class MainWindow : Window
 {
@@ -145,44 +145,49 @@ internal sealed partial class MainWindow : Window
             DrawWizard();
             return;
         }
-        if (_grove.Benches.Count > 1)
-            _nav.Children.Add(ProductPick());
+        // The product heads the menu: what stands under it is about that one. Treetop's own settings are apart.
+        _nav.Children.Add(ProductPick());
         foreach (var (page, text) in new[]
         {
             (Page.Versions, Texts.T("Versions", "Versionen")),
             (Page.Rules, Texts.T("Auto download", "Automatisch laden")),
             (Page.Changes, Texts.T("Before start", "Vor dem Start")),
             (Page.Steps, Texts.T("Start order", "Startreihenfolge")),
-            (Page.Products, Texts.T("Products", "Produkte")),
-            (Page.Setup, Texts.T("Settings", "Einstellungen")),
+            (Page.Product, Texts.T("Product settings", "Produkteinstellungen")),
         })
-        {
-            var on = page == _shown;
-            var button = Button("Nav" + page, text, () => Show(page));
-            button.HorizontalAlignment = HorizontalAlignment.Stretch;
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            button.BorderThickness = new(0);
-            if (on)
-                button.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
-            else
-            {
-                button.Background = Brushes.Transparent;
-                button.Paint(ForegroundProperty, "NavInk");
-            }
-            button.FontWeight = on ? FontWeight.Medium : FontWeight.Normal;
-            _nav.Children.Add(button);
-        }
+            _nav.Children.Add(NavButton(page, text));
+        var apart = new Border { Height = 1, Margin = new(8, 8), Opacity = .35 }.Paint(Border.BackgroundProperty, "NavInk");
+        _nav.Children.Add(apart);
+        _nav.Children.Add(NavButton(Page.Setup, Texts.T("Treetop settings", "Treetop-Einstellungen")));
         var content = _shown switch
         {
             Page.Versions => Versions(),
             Page.Rules => Rules(),
             Page.Changes => ChangesPage(),
             Page.Steps => Steps(),
-            Page.Products => Products(),
+            Page.Product => ProductPage(),
             _ => Setup(),
         };
         content.Margin = new(24, 20);
         _page.Content = content;
+    }
+
+    private Button NavButton(Page page, string text)
+    {
+        var on = page == _shown;
+        var button = Button("Nav" + page, text, () => Show(page));
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Left;
+        button.BorderThickness = new(0);
+        if (on)
+            button.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
+        else
+        {
+            button.Background = Brushes.Transparent;
+            button.Paint(ForegroundProperty, "NavInk");
+        }
+        button.FontWeight = on ? FontWeight.Medium : FontWeight.Normal;
+        return button;
     }
 
     /// <summary>The heading of a page, one line under it and what stands on the right.</summary>

@@ -128,7 +128,7 @@ public sealed class WindowTests
     public Task A_second_product_is_added_and_listed() => On(async (w, bench) =>
     {
         bench.Product.Organization = "contoso";
-        Click(w, "NavProducts");
+        Click(w, "NavProduct");
         Click(w, "AddProduct");
         // Cancelled, it is forgotten again.
         Click(w, "WizardCancel");
@@ -143,13 +143,22 @@ public sealed class WindowTests
         Assert.Contains("Runs together with", Words(w));
         Shot(w, "wizard-done-second");
         Click(w, "WizardNext");
-        Click(w, "NavProducts");
-        Assert.True(Find<CheckBox>(w, "Together1_0").IsChecked);
-        Shot(w, "products");
+        // The new one heads the menu, and every page under it is about that one.
+        var pick = Find<ComboBox>(w, "ProductPick");
+        Assert.Equal(1, pick.SelectedIndex);
+        Click(w, "NavProduct");
+        Assert.True(Find<CheckBox>(w, "Together0").IsChecked);
+        Assert.Contains("Only for Product 2.", Words(w));
+        Shot(w, "product-settings");
         Click(w, "NavVersions");
-        Shot(w, "versions-two-products");
-        Assert.Contains("Product 2", Words(w));
-        Assert.NotNull(Find<ComboBox>(w, "ProductPick"));
+        Shot(w, "versions-second-product");
+        Assert.DoesNotContain("4.2.7", Words(w));
+        Find<ComboBox>(w, "ProductPick").SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("4.2.7", Words(w));
+        Shot(w, "versions-first-product");
+        Click(w, "NavSetup");
+        Shot(w, "app-settings");
         await Task.CompletedTask;
     });
 
