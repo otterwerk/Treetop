@@ -17,8 +17,8 @@ namespace Treetop;
 /// </summary>
 internal static class Tree
 {
-    /// <summary>Where the middle of the trunk stands, a little right of the sidebar's middle.</summary>
-    private const double Middle = 136;
+    /// <summary>Where the middle of the trunk stands, right of the sidebar's middle: the branches reach out to the left.</summary>
+    internal const double Middle = 178;
 
     private static Path Part(string color) => new Path().Paint(Shape.FillProperty, color);
 
@@ -30,6 +30,7 @@ internal static class Tree
     {
         var (dark, light, ground) = (Part("Bark"), Part("BarkLit"), Part("Leaf"));
         var young = new Canvas { Name = "Young", IsVisible = false, Children = { Circle(82, 100, 66, "LeafLit"), Circle(194, 92, 62, "Leaf"), Circle(138, 54, 88, "LeafLit"), Circle(160, 106, 46, "Leaf") } };
+        Canvas.SetLeft(young, Middle - 136); // its circles are drawn around a trunk at 136
         var grows = new Canvas { Name = "Grows", Children = { dark, light, young } };
         var sprout = new Canvas { Name = "Sprout", IsVisible = false };
         var tree = new Canvas { Name = "Trunk", ClipToBounds = true, IsHitTestVisible = false, Children = { grows, sprout, ground } };

@@ -539,7 +539,7 @@ internal sealed partial class MainWindow
         if (product.Changes.Count == 0)
             changes.Children.Add(Label(Texts.T("Nothing is changed.", "Nichts wird geändert."), 14, color: "Dim"));
         var page = Column(10, Head(Texts.T($"{product.Name} is ready", $"{product.Name} ist bereit"),
-                Texts.T("Here is what I set up. Each part has its own page if you want to change it.", "Das habe ich eingerichtet. Zum Ändern hat jeder Teil seine eigene Seite.")),
+                Texts.T("Here is what I set up. You can change all of it later under \"Set up\".", "Das habe ich eingerichtet. Ändern kannst du alles später unter „Einrichten“.")),
             Card(newest), Card(order));
         if (_grove.Benches.Count > 1)
         {

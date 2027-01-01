@@ -47,7 +47,7 @@ internal sealed partial class MainWindow : Window
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
         this.Paint(BackgroundProperty, "Page");
 
-        var side = new DockPanel { Width = 190, Margin = new(10, 12, 10, 4) };
+        var side = new DockPanel { Width = 212, Margin = new(10, 12, 10, 4) };
         if (updates is not null)
         {
             var news = new UpdateLine(updates, Kit(), PlacementMode.RightEdgeAlignedBottom, stretch: true) { Margin = new(0, 0, 0, 8) };
@@ -83,7 +83,7 @@ internal sealed partial class MainWindow : Window
         bar.Background = Brushes.Transparent;
         var crown = Tree.Crown();
         Content = null;
-        var plain = new TextBlock { Text = "Treetop", FontFamily = Look.Head, FontSize = 16, Margin = new(208, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, IsVisible = false };
+        var plain = new TextBlock { Text = "Treetop", FontFamily = Look.Head, FontSize = 16, Margin = new(230, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, IsVisible = false };
         // Left of the window's own buttons, wherever the window has its edge.
         inside.PropertyChanged += (_, e) =>
         {

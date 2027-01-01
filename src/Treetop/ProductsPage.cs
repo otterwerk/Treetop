@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Layout;
 using Avalonia.Media;
 using static Treetop.Look;
@@ -56,39 +58,52 @@ internal sealed partial class MainWindow
         _nav.Children.Add(Bud("AddProduct", Texts.T("+ Add a product", "+ Produkt dazu"), () => StartWizard(adding: true)));
     }
 
-    /// <summary>A leaf on the tree, with the twig it grows on.</summary>
-    private static DockPanel Branch(string name, string title, string? state, bool on, Action go)
+    /// <summary>A branch that grows out of the trunk, with a leaf at its tip that carries the name.</summary>
+    private static Panel Branch(string name, string title, string? state, bool on, Action go)
     {
+        const double Wide = 102;
+        var high = state is null ? 34d : 44d;
+        var mid = high / 2;
+        // The side menu starts 10 in from the edge of the tree.
+        const double Trunk = Tree.Middle - 10;
+        var wood = new Path
+        {
+            IsHitTestVisible = false,
+            Data = Geometry.Parse(FormattableString.Invariant(
+                $"M{Trunk} {mid + 20}C{Trunk - 30} {mid + 18} {Trunk - 44} {mid - 4} {Wide - 14} {mid - 5}L{Wide - 14} {mid + 5}C{Trunk - 54} {mid + 9} {Trunk - 38} {mid + 32} {Trunk} {mid + 40}Z")),
+        }.Paint(Shape.FillProperty, "Bark");
+
         var words = Column(0, new TextBlock { Text = title, FontSize = 14, FontWeight = on ? FontWeight.Bold : FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
         if (state is not null)
-            words.Children.Add(new TextBlock { Text = state, FontSize = 12, Opacity = .8, TextTrimming = TextTrimming.CharacterEllipsis });
+            words.Children.Add(new TextBlock { Text = state, FontSize = 11.5, Opacity = .8, TextTrimming = TextTrimming.CharacterEllipsis });
         var leaf = Button(name, "", go);
         leaf.Content = words;
-        leaf.HorizontalAlignment = HorizontalAlignment.Stretch;
+        (leaf.Width, leaf.Height, leaf.MinHeight) = (Wide, high, 0);
+        leaf.HorizontalAlignment = HorizontalAlignment.Left;
+        leaf.VerticalAlignment = VerticalAlignment.Top;
         leaf.HorizontalContentAlignment = HorizontalAlignment.Left;
-        (leaf.CornerRadius, leaf.Padding, leaf.BorderThickness) = (new(14, 4, 14, 4), new(11, 5), new(1));
-        leaf.BorderBrush = Look.Paint("#30FFFFFF");
+        (leaf.CornerRadius, leaf.Padding, leaf.BorderThickness) = (new(16, 5, 16, 5), new(11, 3), new(0));
         leaf.Say(state is null ? title : $"{title}, {state}");
+        ToolTip.SetTip(leaf, state is null ? title : $"{title}\n{state}");
         if (on)
             leaf.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
         else
             leaf.Paint(BackgroundProperty, "Leaf").Foreground = Look.Paint("#F4F9F1");
-        var twig = new Border { Width = 12, Height = 6, CornerRadius = new(3, 0, 0, 3), VerticalAlignment = VerticalAlignment.Center }.Paint(Border.BackgroundProperty, "BarkLit");
-        DockPanel.SetDock(twig, Dock.Left);
-        return new DockPanel { Margin = new(0, 0, 14, 0), Children = { twig, leaf } };
+        return new Panel { Height = high + 6, Children = { wood, leaf } };
     }
 
-    /// <summary>Something still to grow: a small bud below the branches.</summary>
+    /// <summary>Something still to grow: only words, quieter than what is there.</summary>
     private static Button Bud(string name, string text, Action go)
     {
         var bud = Button(name, text, go);
-        (bud.FontSize, bud.MinHeight, bud.Padding, bud.CornerRadius) = (13, 28, new(11, 2), new(14));
+        var ink = Look.Paint("#A9C7AE");
+        (bud.FontSize, bud.MinHeight, bud.Padding, bud.CornerRadius) = (12.5, 24, new(11, 1), new(8));
         bud.HorizontalAlignment = HorizontalAlignment.Left;
-        bud.Margin = new(6, 6, 0, 0);
-        (bud.Background, bud.BorderBrush, bud.Foreground) = (Look.Paint("#B3132A1E"), Look.Paint("#55FFFFFF"), Look.Paint("#F4F9F1"));
+        (bud.Background, bud.BorderThickness, bud.Foreground) = (Brushes.Transparent, new(0), ink);
         foreach (var key in new[] { "PointerOver", "Pressed" })
         {
-            bud.Resources["ButtonBackground" + key] = Look.Paint("#132A1E");
+            bud.Resources["ButtonBackground" + key] = Look.Paint("#1FFFFFFF");
+            bud.Resources["ButtonBorderBrush" + key] = Brushes.Transparent;
             bud.Resources["ButtonForeground" + key] = Look.Paint("#F4F9F1");
         }
         return bud;
