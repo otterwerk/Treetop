@@ -138,6 +138,37 @@ public sealed partial class AzureClient : IBuildSource
         return Names(projects.Select(p => p["name"]?.ToString()));
     }
 
+    /// <summary>
+    /// Whether a token may read builds, asked with the organization's first project. Null when it can't be told yet,
+    /// because the token may not list the projects.
+    /// </summary>
+    public static async Task<bool?> MayReadBuilds(HttpClient http, string organization, string token, CancellationToken stop)
+    {
+        IReadOnlyList<string> projects;
+        try
+        {
+            projects = await Projects(http, organization, token, stop).ConfigureAwait(false);
+        }
+        catch (AzureException)
+        {
+            return null;
+        }
+        if (projects.Count == 0)
+            return null;
+        try
+        {
+            await new AzureClient(http, organization, projects[0], token).Check(stop).ConfigureAwait(false);
+            return true;
+        }
+        catch (AzureException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The organization out of its address, like https://dev.azure.com/contoso, or out of its name.</summary>
+    public static string? Organization(string text) => Place(text.Trim().TrimEnd('/') + "/any") is { } at ? at.Organization : null;
+
     private static IReadOnlyList<string> Names(IEnumerable<string?> names) =>
         [.. names.OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
 

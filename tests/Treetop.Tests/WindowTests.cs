@@ -127,11 +127,24 @@ public sealed class WindowTests
     [Fact]
     public Task A_second_product_is_added_and_listed() => On(async (w, bench) =>
     {
+        bench.Product.Organization = "contoso";
         Click(w, "NavProducts");
         Click(w, "AddProduct");
+        // Cancelled, it is forgotten again.
+        Click(w, "WizardCancel");
+        Assert.DoesNotContain("Product 2", Words(w));
+        Click(w, "AddProduct");
+        Click(w, "WizardSkip");
+        Click(w, "WizardSkip");
+        Click(w, "AddStep");
+        Find<CheckBox>(w, "Beside0").IsChecked = true;
+        Click(w, "WizardNext");
+        Click(w, "WizardNext");
+        Assert.Contains("Runs together with", Words(w));
+        Shot(w, "wizard-done-second");
+        Click(w, "WizardNext");
         Click(w, "NavProducts");
-        Find<CheckBox>(w, "Together1_0").IsChecked = true;
-        Dispatcher.UIThread.RunJobs();
+        Assert.True(Find<CheckBox>(w, "Together1_0").IsChecked);
         Shot(w, "products");
         Click(w, "NavVersions");
         Shot(w, "versions-two-products");
@@ -139,6 +152,64 @@ public sealed class WindowTests
         Assert.NotNull(Find<ComboBox>(w, "ProductPick"));
         await Task.CompletedTask;
     });
+
+    [Fact]
+    public async Task The_first_start_goes_from_welcome_to_a_product() => await Session.Dispatch(async () =>
+    {
+        Texts.Use(Language.English);
+        var folder = Directory.CreateTempSubdirectory("treetop-").FullName;
+        var grove = new Grove(new Setup { Products = [new() { Name = "My product", Folder = folder }] }, new FakeProcesses());
+        var access = new FakeAccess(new FakeSource());
+        var w = new MainWindow(grove, access);
+        w.Show();
+        try
+        {
+            var bench = grove.Benches[0];
+            Assert.Contains("Hi, I'm Buildegard", Words(w));
+            Shot(w, "wizard-0");
+            Click(w, "SpeakGerman");
+            Assert.Contains("Hallo, ich bin Buildegard", Words(w));
+            Click(w, "SpeakEnglish");
+            Click(w, "WizardNext");
+            Assert.False(Find<Button>(w, "WizardNext").IsEnabled);
+            Find<TextBox>(w, "Organization").Text = "https://dev.azure.com/contoso";
+            Find<TextBox>(w, "WizardToken").Text = "secret";
+            access.MayRead = false;
+            Click(w, "CheckToken");
+            Assert.Contains("doesn't have it", Words(w));
+            access.MayRead = true;
+            Click(w, "CheckToken");
+            Shot(w, "wizard-1");
+            Click(w, "WizardNext");
+            Assert.Equal("contoso", grove.Setup.Organization);
+            Find<AutoCompleteBox>(w, "WizardProject").Text = "Shop";
+            Find<AutoCompleteBox>(w, "WizardPipeline").Text = "Product CI";
+            Shot(w, "wizard-2");
+            Click(w, "WizardNext");
+            Assert.Equal("Product CI", Assert.Single(bench.Rules).Pipeline);
+            Assert.Equal("main", bench.Rules[0].Folder);
+            Shot(w, "wizard-3");
+            Click(w, "WizardNext");
+            Click(w, "AddStep");
+            Find<TextBox>(w, "Name0").Text = "Server";
+            Find<TextBox>(w, "Program0").Text = @"Server\Server.exe";
+            Shot(w, "wizard-4");
+            Click(w, "WizardNext");
+            Shot(w, "wizard-5");
+            Click(w, "WizardNext");
+            Assert.Contains("My product is ready", Words(w));
+            Shot(w, "wizard-6");
+            Click(w, "WizardNext");
+            Assert.True(grove.Setup.Welcomed);
+            Assert.NotNull(Find<Button>(w, "NavVersions"));
+        }
+        finally
+        {
+            w.Close();
+        }
+        await Task.CompletedTask;
+        return true;
+    }, CancellationToken.None);
 
     [Fact]
     public Task A_rule_offers_what_the_pipelines_have() => On(async (w, bench) =>

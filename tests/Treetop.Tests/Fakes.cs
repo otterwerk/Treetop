@@ -39,6 +39,8 @@ internal sealed class FakeAccess(IBuildSource source) : IAccess
     public string? Read(SavedToken token) => Tokens.GetValueOrDefault(token);
     public bool Save(SavedToken token, string secret) { Tokens[token] = secret; return true; }
     public void Forget(SavedToken token) => Tokens.Remove(token);
+    public bool? MayRead { get; set; } = true;
+    public Task<bool?> MayReadBuilds(string organization, string secret) => Task.FromResult(MayRead);
     public Task<IReadOnlyList<string>> Projects(string organization, string secret) => Task.FromResult<IReadOnlyList<string>>(["Shop", "Till"]);
     public Task<IBuildSource> Connect(string organization, string project, string secret) =>
         secret == "wrong" ? throw new AzureException("The token doesn't work.") : Task.FromResult(source);

@@ -40,17 +40,7 @@ internal sealed partial class MainWindow
         var benches = _grove.Benches.ToList();
         for (var i = 0; i < benches.Count; i++)
             page.Children.Add(ProductCard(benches, i));
-        page.Children.Add(Left(Button("AddProduct", Texts.T("Add a product", "Produkt hinzufügen"), () =>
-        {
-            var project = _bench.Product.Project;
-            var organization = _bench.Product.Organization;
-            var n = _grove.Benches.Count + 1;
-            var bench = _grove.Add(Texts.T($"Product {n}", $"Produkt {n}"));
-            (bench.Product.Project, bench.Product.Organization) = (project, organization);
-            Choose(bench);
-            Draw();
-            _ = Reconnect();
-        }, main: true)));
+        page.Children.Add(Left(Button("AddProduct", Texts.T("Add a product", "Produkt hinzufügen"), () => StartWizard(adding: true), main: true)));
         return page;
     }
 

@@ -11,6 +11,7 @@ internal interface IAccess
     void Forget(SavedToken token);
     Task<IBuildSource> Connect(string organization, string project, string secret);
     Task<IReadOnlyList<string>> Projects(string organization, string secret);
+    Task<bool?> MayReadBuilds(string organization, string secret);
 }
 
 internal sealed class Access : IAccess
@@ -28,6 +29,9 @@ internal sealed class Access : IAccess
 
     public Task<IReadOnlyList<string>> Projects(string organization, string secret) =>
         AzureClient.Projects(_http, organization, secret, CancellationToken.None);
+
+    public Task<bool?> MayReadBuilds(string organization, string secret) =>
+        AzureClient.MayReadBuilds(_http, organization, secret, CancellationToken.None);
 
     public async Task<IBuildSource> Connect(string organization, string project, string secret)
     {

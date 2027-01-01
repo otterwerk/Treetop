@@ -81,6 +81,15 @@ public class AzureTests
     }
 
     [Fact]
+    public async Task A_token_is_tried_on_the_first_project()
+    {
+        Assert.True(await AzureClient.MayReadBuilds(new HttpClient(_azure), "contoso", "secret", TestContext.Current.CancellationToken));
+        Assert.Equal("contoso", AzureClient.Organization("https://dev.azure.com/contoso/"));
+        Assert.Equal("contoso", AzureClient.Organization("contoso"));
+        Assert.Null(AzureClient.Organization("https://example.com"));
+    }
+
+    [Fact]
     public async Task An_artifact_is_unpacked_and_the_token_stays_with_Azure_DevOps()
     {
         var folder = Path.Combine(Directory.CreateTempSubdirectory("treetop").FullName, "4.2.7");

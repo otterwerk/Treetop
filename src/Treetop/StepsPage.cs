@@ -9,10 +9,15 @@ internal sealed partial class MainWindow
 {
     private StackPanel Steps()
     {
-        var page = Column(10, Head(Texts.T("Start order", "Startreihenfolge"),
-            Texts.T("Drag to sort. Started from top to bottom, stopped from bottom to top.",
-                "Zum Sortieren ziehen. Gestartet von oben nach unten, beendet von unten nach oben.")));
-        page.Children.Add(LineTabs());
+        var page = Column(10, _wizard is null
+            ? Head(Texts.T("Start order", "Startreihenfolge"),
+                Texts.T("Drag to sort. Started from top to bottom, stopped from bottom to top.",
+                    "Zum Sortieren ziehen. Gestartet von oben nach unten, beendet von unten nach oben."))
+            : Head(Texts.T("What should start?", "Was soll starten?"),
+                Texts.T("Drag programs into the order they should start in. Drag one back up to leave it out.",
+                    "Zieh die Programme in die Reihenfolge, in der sie starten sollen. Zurück nach oben gezogen, bleibt eines draußen.")));
+        if (_wizard is null)
+            page.Children.Add(LineTabs());
         if (_line.Length > 0 && _bench.Differences(_line) is { Steps.Order.Count: > 0 })
             page.Children.Add(Row(8, Label(Texts.T($"{_line} has its own order.", $"{_line} hat eine eigene Reihenfolge."), 14, color: "Dim"),
                 Button("DefaultOrder", Texts.T("Use default order", "Reihenfolge wie Standard"), () => { _bench.DefaultOrder<Step>(_line); Draw(); })));
