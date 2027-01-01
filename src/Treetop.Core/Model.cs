@@ -84,6 +84,8 @@ public sealed class Setup
     public List<Product> Products { get; set; } = [];
     /// <summary>The first start is done or was skipped.</summary>
     public bool Welcomed { get; set; }
+    /// <summary>The id of the product that was chosen last.</summary>
+    public string Chosen { get; set; } = "";
     /// <summary>The pairs of products that may run at the same time, as their ids: "a|b".</summary>
     public List<string> Together { get; set; } = [];
 

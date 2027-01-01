@@ -56,6 +56,13 @@ public sealed class WindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static void Open(Window w, string name)
+    {
+        var button = Find<Button>(w, name);
+        button.Flyout!.ShowAt(button);
+        Dispatcher.UIThread.RunJobs();
+    }
+
     private static string Words(Window w)
     {
         Dispatcher.UIThread.RunJobs();
@@ -144,8 +151,8 @@ public sealed class WindowTests
         Shot(w, "wizard-done-second");
         Click(w, "WizardNext");
         // The new one heads the menu, and every page under it is about that one.
-        var pick = Find<ComboBox>(w, "ProductPick");
-        Assert.Equal(1, pick.SelectedIndex);
+        var pick = Find<Button>(w, "ProductPick");
+        Assert.Equal("Product: Product 2", Avalonia.Automation.AutomationProperties.GetName(pick));
         Click(w, "NavProduct");
         Assert.True(Find<CheckBox>(w, "Together0").IsChecked);
         Assert.Contains("Only for Product 2.", Words(w));
@@ -153,8 +160,9 @@ public sealed class WindowTests
         Click(w, "NavVersions");
         Shot(w, "versions-second-product");
         Assert.DoesNotContain("4.2.7", Words(w));
-        Find<ComboBox>(w, "ProductPick").SelectedIndex = 0;
-        Dispatcher.UIThread.RunJobs();
+        Open(w, "ProductPick");
+        Shot(w, "picker");
+        Click(w, "Pick0");
         Assert.Contains("4.2.7", Words(w));
         Shot(w, "versions-first-product");
         Click(w, "NavSetup");

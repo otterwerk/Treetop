@@ -30,7 +30,9 @@ internal sealed partial class MainWindow : Window
 
     public MainWindow(Grove grove, IAccess access, Updates? updates = null)
     {
-        (_grove, _bench, _access, _updates) = (grove, grove.Benches[0], access, updates);
+        (_grove, _access, _updates) = (grove, access, updates);
+        // Treetop opens on the product you had last.
+        _bench = grove.Benches.FirstOrDefault(b => b.Product.Id == grove.Setup.Chosen) ?? grove.Benches[0];
         Title = "Treetop";
         (Width, Height, MinWidth, MinHeight) = (1040, 700, 860, 560);
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Treetop/Assets/treetop-mark.png")));
@@ -87,11 +89,13 @@ internal sealed partial class MainWindow : Window
 
         // Only the list of versions changes on its own. Other pages are not drawn again while you type in them.
         _grove.Changed += Redraw;
+        _grove.Changed += Picked;
         _grove.Changed += Pose;
         _grove.Progressed += Redraw;
         Closed += (_, _) =>
         {
             _grove.Changed -= Redraw;
+            _grove.Changed -= Picked;
             _grove.Changed -= Pose;
             _grove.Progressed -= Redraw;
         };
