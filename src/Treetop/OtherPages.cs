@@ -58,53 +58,6 @@ internal sealed partial class MainWindow
         }
     }
 
-    private StackPanel Steps()
-    {
-        var page = Column(10, Head(Texts.T("Start order", "Startreihenfolge"),
-            Texts.T("Started from top to bottom, stopped from bottom to top. Command lines get Ctrl+C.",
-                "Gestartet von oben nach unten, beendet von unten nach oben. Konsolen bekommen Strg+C.")));
-        page.Children.Add(LineTabs());
-        if (_line.Length > 0 && _bench.Differences(_line) is { Steps.Order.Count: > 0 })
-            page.Children.Add(Row(8, Label(Texts.T($"{_line} has its own order.", $"{_line} hat eine eigene Reihenfolge."), 14, color: "Dim"),
-                Button("DefaultOrder", Texts.T("Use default order", "Reihenfolge wie Standard"), () => { _bench.DefaultOrder<Step>(_line); Draw(); })));
-        foreach (var (item, origin, i) in Rows(_bench.Steps, _bench.StepsOf))
-        {
-            var step = item;
-            if (origin is Origin.Default or Origin.Off && _line.Length > 0)
-            {
-                page.Children.Add(Inherited(step, origin, i, step.Name, step.Program, sortable: true));
-                continue;
-            }
-            var shows = Choice("Shows" + i, [Texts.T("Command line", "Konsole"), Texts.T("Window", "Fenster")], (int)step.Shows, v => { step.Shows = (Shows)v; _bench.Edited(); }, 130);
-            var number = Input("WaitFor" + i, step.WaitFor.ToString(), v => step.WaitFor = int.TryParse(v, out var n) ? n : 0, 70);
-            var numberField = Field("", number);
-            void Number() => numberField.IsVisible = step.Wait != Wait.None;
-            var wait = Choice("Wait" + i, [Texts.T("Do not wait", "Nicht warten"), Texts.T("Wait seconds", "Sekunden warten"), Texts.T("Wait for port", "Auf Port warten")],
-                (int)step.Wait, v => { step.Wait = (Wait)v; Number(); _bench.Edited(); }, 160);
-            Number();
-            var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator (Windows asks once while Treetop runs)", "Als Administrator (Windows fragt einmal, solange Treetop läuft)"), IsChecked = step.AsAdmin };
-            admin.IsCheckedChanged += (_, _) => { step.AsAdmin = admin.IsChecked == true; _bench.Edited(); };
-            var buttons = ItemButtons(step, origin, i, "Step", () => _bench.MoveUp(step), () => _bench.Remove(step));
-            var bottom = new DockPanel();
-            DockPanel.SetDock(buttons, Dock.Right);
-            bottom.Children.AddRange([buttons, admin]);
-            var fields = new WrapPanel { ItemSpacing = 10, LineSpacing = 8 };
-            fields.Children.AddRange(
-            [
-                Field("Name", Input("Name" + i, step.Name, v => step.Name = v, 110)),
-                Field(Texts.T("Program in the version's folder", "Programm im Ordner der Version"), Input("Program" + i, step.Program, v => step.Program = v, 210)),
-                Field(Texts.T("Arguments", "Argumente"), Input("Arguments" + i, step.Arguments, v => step.Arguments = v, 140)),
-                Field(Texts.T("Shows as", "Läuft als"), shows),
-                Field(Texts.T("Then", "Danach"), wait),
-                numberField,
-            ]);
-            page.Children.Add(Card(Column(10, Marked(origin, fields), bottom)));
-        }
-        page.Children.Add(Left(Button("AddStep", _line.Length == 0 ? Texts.T("Add step", "Schritt hinzufügen") : Texts.T($"Add step for {_line} only", $"Schritt nur für {_line}"),
-            () => { if (_line.Length == 0) _bench.Add(new Step()); else _bench.AddFor(_line, new Step()); Draw(); })));
-        return page;
-    }
-
     private UpdateLook Kit() => new("Treetop", Texts.T,
         () =>
         {
