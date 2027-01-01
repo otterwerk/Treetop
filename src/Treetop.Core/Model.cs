@@ -49,19 +49,17 @@ public sealed class Step : IItem
     public bool AsAdmin { get; set; }
 }
 
-/// <summary>Everything Treetop remembers. The token is not part of it, it is in the Credential Manager.</summary>
-public sealed class Setup
+/// <summary>One product: where its builds come from and how it starts.</summary>
+public sealed class Product
 {
+    public string Id { get; set; } = Items.NewId();
+    public string Name { get; set; } = "";
+    /// <summary>Only for a product in another organization than <see cref="Setup.Organization"/>.</summary>
     public string Organization { get; set; } = "";
     public string Project { get; set; } = "";
-    /// <summary>The app whose saved token is used: Treetop's own or another Otterwerk app's.</summary>
-    public string TokenFrom { get; set; } = "";
     public string Folder { get; set; } = "";
-    public Language Language { get; set; }
     /// <summary>A folder that always leads to the version that was started, or empty.</summary>
     public string FixedFolder { get; set; } = "";
-    /// <summary>An icon by the clock. With it, closing the window leaves Treetop running there.</summary>
-    public bool Tray { get; set; } = true;
     public List<Rule> Rules { get; set; } = [];
     public List<Step> Steps { get; set; } = [];
     public List<Change> Changes { get; set; } = [];
@@ -72,4 +70,20 @@ public sealed class Setup
     public string RunningLine { get; set; } = "";
     public string RunningName { get; set; } = "";
     public List<Started> Programs { get; set; } = [];
+}
+
+/// <summary>Everything Treetop remembers. The token is not part of it, it is in the Credential Manager.</summary>
+public sealed class Setup
+{
+    public string Organization { get; set; } = "";
+    /// <summary>The app whose saved token is used: Treetop's own or another Otterwerk app's.</summary>
+    public string TokenFrom { get; set; } = "";
+    public Language Language { get; set; }
+    /// <summary>An icon by the clock. With it, closing the window leaves Treetop running there.</summary>
+    public bool Tray { get; set; } = true;
+    public List<Product> Products { get; set; } = [];
+    /// <summary>The pairs of products that may run at the same time, as their ids: "a|b".</summary>
+    public List<string> Together { get; set; } = [];
+
+    public string OrganizationOf(Product product) => product.Organization.Length > 0 ? product.Organization : Organization;
 }

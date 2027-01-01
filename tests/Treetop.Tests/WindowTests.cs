@@ -23,12 +23,13 @@ public sealed class WindowTests
     private static Task On(Func<MainWindow, Workbench, Task> test, Language language = Language.English, bool connected = true) => Session.Dispatch(async () =>
     {
         Texts.Use(language);
-        var bench = Samples.Workbench();
+        var grove = Samples.Grove();
+        var bench = grove.Benches[0];
         var access = new FakeAccess(bench.Source!);
         if (!connected)
             bench.Source = null;
         await bench.Check();
-        var window = new MainWindow(bench, access);
+        var window = new MainWindow(grove, access);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         try
@@ -124,12 +125,28 @@ public sealed class WindowTests
     });
 
     [Fact]
+    public Task A_second_product_is_added_and_listed() => On(async (w, bench) =>
+    {
+        Click(w, "NavProducts");
+        Click(w, "AddProduct");
+        Click(w, "NavProducts");
+        Find<CheckBox>(w, "Together1_0").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Shot(w, "products");
+        Click(w, "NavVersions");
+        Shot(w, "versions-two-products");
+        Assert.Contains("Product 2", Words(w));
+        Assert.NotNull(Find<ComboBox>(w, "ProductPick"));
+        await Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
     {
         Click(w, "NavChanges");
         foreach (var kind in Enum.GetValues<ChangeKind>())
             Click(w, "Add" + kind);
-        Assert.Equal(4, bench.Setup.Changes.Count);
+        Assert.Equal(4, bench.Product.Changes.Count);
         foreach (var page in new[] { "Rules", "Changes", "Steps", "Setup" })
         {
             Click(w, "Nav" + page);
@@ -161,7 +178,7 @@ public sealed class WindowTests
         Assert.Equal(3, bench.Steps.Count);
         Click(w, "UseDefault2");
         Click(w, "RemoveStep3");
-        Assert.Empty(bench.Setup.Lines);
+        Assert.Empty(bench.Product.Lines);
         Click(w, "Line0");
 
         Click(w, "NavSteps");

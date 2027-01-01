@@ -73,8 +73,19 @@ internal sealed class FakeProcesses : IProcesses
 
 internal static class Samples
 {
-    public static Workbench Workbench(FakeSource? source = null, FakeProcesses? processes = null) => new(new Setup
+    public static Workbench Workbench(FakeSource? source = null, FakeProcesses? processes = null) => Grove(source, processes).Benches[0];
+
+    public static Grove Grove(FakeSource? source = null, FakeProcesses? processes = null)
     {
+        var grove = new Grove(new Setup { Products = [Product()] }, processes ?? new FakeProcesses());
+        grove.Benches[0].Patience = TimeSpan.FromMilliseconds(200);
+        grove.Benches[0].Source = source ?? new FakeSource();
+        return grove;
+    }
+
+    public static Product Product(string name = "Product") => new()
+    {
+        Name = name,
         Folder = Directory.CreateTempSubdirectory("treetop-").FullName,
         Rules =
         [
@@ -87,6 +98,5 @@ internal static class Samples
             new() { Name = "Worker", Program = @"Worker\Worker.exe" },
             new() { Name = "Client", Program = @"Client\Client.exe", Shows = Shows.Window },
         ],
-    }, processes ?? new FakeProcesses())
-    { Patience = TimeSpan.FromMilliseconds(200), Source = source ?? new FakeSource() };
+    };
 }

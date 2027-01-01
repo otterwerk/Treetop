@@ -52,7 +52,7 @@ public sealed class WorkbenchTests
     [Fact]
     public async Task A_folder_Treetop_did_not_make_is_left_alone()
     {
-        var mine = Path.Combine(_bench.Setup.Folder, "4.2", "4.2.7");
+        var mine = Path.Combine(_bench.Product.Folder, "4.2", "4.2.7");
         Directory.CreateDirectory(mine);
         File.WriteAllText(Path.Combine(mine, "notes.txt"), "keep me");
         await _bench.Check();
@@ -67,7 +67,7 @@ public sealed class WorkbenchTests
         _source.Breaks = new AzureException("Offline");
         await _bench.Check();
         Assert.All(_bench.Builds, b => Assert.Equal(State.NotHere, b.State));
-        Assert.Empty(Directory.EnumerateDirectories(Path.Combine(_bench.Setup.Folder, "4.2")));
+        Assert.Empty(Directory.EnumerateDirectories(Path.Combine(_bench.Product.Folder, "4.2")));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class WorkbenchTests
     [Fact]
     public async Task Your_own_files_are_copied_over_a_build()
     {
-        var mine = Folders.MyFiles(_bench.Setup.Folder, "4.2");
+        var mine = Folders.MyFiles(_bench.Product.Folder, "4.2");
         Directory.CreateDirectory(Path.Combine(mine, "Server"));
         File.WriteAllText(Path.Combine(mine, "Server", "app.config"), "mine");
         await _bench.Check();
@@ -165,8 +165,8 @@ public sealed class WorkbenchTests
     [Fact]
     public void A_setup_file_carries_rules_and_start_order_and_nothing_personal()
     {
-        _bench.Setup.Organization = "contoso";
-        var text = SetupFile.Write(_bench.Setup);
+        _bench.Product.Organization = "contoso";
+        var text = SetupFile.Write(_bench.Product);
         Assert.DoesNotContain("contoso", text);
         Assert.DoesNotContain("treetop-", text);
         var file = SetupFile.Read(text)!;
@@ -182,9 +182,9 @@ public sealed class WorkbenchTests
         var folder = _bench.FolderOf(Build("4.2.7"));
         var settings = Path.Combine(folder, "Server", "appsettings.json");
         File.WriteAllText(settings, "{ // comment\n \"Port\": 80, \"ConnectionStrings\": { \"Default\": \"old\" } }");
-        var global = Path.Combine(_bench.Setup.Folder, "global.config");
+        var global = Path.Combine(_bench.Product.Folder, "global.config");
         File.WriteAllText(global, "<path>X</path>");
-        _bench.Setup.Changes.AddRange(
+        _bench.Product.Changes.AddRange(
         [
             new() { Target = @"Server\appsettings.json", Key = "ConnectionStrings:Default", Value = "db_{line}" },
             new() { Target = @"Server\appsettings.json", Key = "Port", Value = "8080" },
@@ -204,7 +204,7 @@ public sealed class WorkbenchTests
     public async Task A_change_that_fails_keeps_the_programs_from_starting()
     {
         await _bench.Check();
-        _bench.Setup.Changes.Add(new() { Target = "missing.json", Key = "A", Value = "B" });
+        _bench.Product.Changes.Add(new() { Target = "missing.json", Key = "A", Value = "B" });
         await _bench.Start(Build("4.2.7"));
         Assert.Null(_bench.Running);
         Assert.Empty(_processes.Log);
@@ -230,18 +230,18 @@ public sealed class WorkbenchTests
     [Fact]
     public void A_setup_file_leaves_values_out_and_brings_changes_switched_off()
     {
-        _bench.Setup.Changes.AddRange(
+        _bench.Product.Changes.AddRange(
         [
             new() { Target = "a.json", Key = "Password", Value = "secret" },
             new() { Target = "a.json", Key = "Port", Value = "shared", ShareValue = true },
             new() { Kind = ChangeKind.Script, Target = @"C:\me\script.ps1" },
         ]);
-        var text = SetupFile.Write(_bench.Setup);
+        var text = SetupFile.Write(_bench.Product);
         Assert.DoesNotContain("secret", text);
         Assert.DoesNotContain("script.ps1", text);
         _bench.Take(SetupFile.Read(text)!);
-        Assert.Equal(["", "shared"], _bench.Setup.Changes.Select(c => c.Value));
-        Assert.All(_bench.Setup.Changes, c => Assert.False(c.On));
+        Assert.Equal(["", "shared"], _bench.Product.Changes.Select(c => c.Value));
+        Assert.All(_bench.Product.Changes, c => Assert.False(c.On));
     }
 
     [Theory]
@@ -259,8 +259,8 @@ public sealed class WorkbenchTests
     public async Task The_fixed_folder_leads_to_the_version_that_was_started()
     {
         await _bench.Check();
-        var link = Path.Combine(_bench.Setup.Folder, "current");
-        _bench.Setup.FixedFolder = link;
+        var link = Path.Combine(_bench.Product.Folder, "current");
+        _bench.Product.FixedFolder = link;
         await _bench.Start(Build("4.2.7"));
         Assert.Equal("8", File.ReadAllText(Path.Combine(link, "Server", "Server.exe")));
         await _bench.Start(Build("4.2.6"));
@@ -274,10 +274,10 @@ public sealed class WorkbenchTests
     public async Task A_real_folder_is_not_replaced_by_the_link()
     {
         await _bench.Check();
-        var mine = Path.Combine(_bench.Setup.Folder, "mine");
+        var mine = Path.Combine(_bench.Product.Folder, "mine");
         Directory.CreateDirectory(mine);
         File.WriteAllText(Path.Combine(mine, "notes.txt"), "keep me");
-        _bench.Setup.FixedFolder = mine;
+        _bench.Product.FixedFolder = mine;
         await _bench.Start(Build("4.2.7"));
         Assert.Null(_bench.Running);
         Assert.Equal("keep me", File.ReadAllText(Path.Combine(mine, "notes.txt")));
@@ -304,7 +304,7 @@ public sealed class WorkbenchTests
 
         await _bench.Start(Build("4.2.7"));
         Assert.Null(_bench.Problem);
-        Assert.Equal(["Server", "Bridge", "Worker"], _bench.Setup.Programs.Select(p => p.Step));
+        Assert.Equal(["Server", "Bridge", "Worker"], _bench.Product.Programs.Select(p => p.Step));
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public sealed class WorkbenchTests
         Assert.Equal(["Server", "Bridge", "Client"], _bench.StepsOf("4.2").Select(s => s.Item.Name));
         _bench.Remove(server);
         _bench.UseDefault("4.2", extra);
-        Assert.Empty(_bench.Setup.Lines);
+        Assert.Empty(_bench.Product.Lines);
     }
 
     [Fact]
@@ -337,10 +337,10 @@ public sealed class WorkbenchTests
         _bench.Steps.Insert(1, new Step { Name = "Bridge" });
         Assert.Equal(["Server", "Bridge", "Client", "Worker"], _bench.StepsOf("4.2").Select(s => s.Item.Name));
         Assert.Equal(_bench.StepsOf("4.2").Select(s => s.Item.Name),
-            Items.Of(_bench.Steps, SetupFile.Read(SetupFile.Write(_bench.Setup))!.Lines["4.2"].Steps).Select(s => s.Item.Name));
+            Items.Of(_bench.Steps, SetupFile.Read(SetupFile.Write(_bench.Product))!.Lines["4.2"].Steps).Select(s => s.Item.Name));
 
         _bench.DefaultOrder<Step>("4.2");
-        Assert.Empty(_bench.Setup.Lines);
+        Assert.Empty(_bench.Product.Lines);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public sealed class WorkbenchTests
     {
         _bench.MoveUpFor("4.2", _bench.Steps[2]);
         _bench.MoveUpFor("4.2", _bench.Steps[1]);
-        Assert.Empty(_bench.Setup.Lines);
+        Assert.Empty(_bench.Product.Lines);
     }
 
     [Fact]
@@ -360,7 +360,7 @@ public sealed class WorkbenchTests
         _bench.OffFor("4.2", _bench.Steps[2]);
         _bench.AddFor("4.2", new Change { Kind = ChangeKind.Script, Target = "mine.ps1" });
         var other = Samples.Workbench();
-        other.Take(SetupFile.Read(SetupFile.Write(_bench.Setup))!);
+        other.Take(SetupFile.Read(SetupFile.Write(_bench.Product))!);
         var (item, origin) = Assert.Single(other.ChangesOf("4.2"));
         Assert.Equal((Origin.Changed, "", false), (origin, item.Value, item.On));
         Assert.Equal(Origin.Off, other.StepsOf("4.2")[2].Origin);
@@ -382,7 +382,7 @@ public sealed class WorkbenchTests
     [Fact]
     public async Task Nothing_is_downloaded_without_a_full_folder_for_it()
     {
-        _bench.Setup.Folder = "";
+        _bench.Product.Folder = "";
         await _bench.Check();
         Assert.All(_bench.Builds, b => Assert.Equal(State.NotHere, b.State));
         Assert.NotNull(_bench.Problem);
@@ -438,11 +438,30 @@ public sealed class WorkbenchTests
     public void The_setup_comes_back_as_it_was()
     {
         var store = new Store(Directory.CreateTempSubdirectory("treetop-data-").FullName);
-        _bench.Setup.Language = Language.German;
-        store.Save(_bench.Setup);
+        var setup = new Setup { Language = Language.German, Products = [_bench.Product] };
+        store.Save(setup);
         var back = store.Load();
         Assert.Equal(Language.German, back.Language);
-        Assert.Equal(Wait.Port, back.Steps[0].Wait);
-        Assert.Equal(2, back.Rules[1].Keep);
+        var product = Assert.Single(back.Products);
+        Assert.Equal(Wait.Port, product.Steps[0].Wait);
+        Assert.Equal(2, product.Rules[1].Keep);
+    }
+
+    [Fact]
+    public void A_setup_of_version_0_1_becomes_one_product()
+    {
+        var folder = Directory.CreateTempSubdirectory("treetop-data-").FullName;
+        File.WriteAllText(Path.Combine(folder, "treetop.json"), """
+            {"Organization":"contoso","Project":"Shop","TokenFrom":"Treetop","Folder":"C:\\builds","Tray":false,
+             "Rules":[{"Folder":"main","Pipeline":"CI"}],"Steps":[{"Name":"Server","Program":"s.exe"}],
+             "Builds":[{"Line":"main","Name":"1.0","Run":7,"State":"Ready"}]}
+            """);
+        var setup = new Store(folder).Load();
+        Assert.Equal(("contoso", false), (setup.Organization, setup.Tray));
+        var product = Assert.Single(setup.Products);
+        Assert.Equal(("Shop", "Shop", @"C:\builds"), (product.Name, product.Project, product.Folder));
+        Assert.Equal("CI", Assert.Single(product.Rules).Pipeline);
+        Assert.Equal("Server", Assert.Single(product.Steps).Name);
+        Assert.Equal(7, Assert.Single(product.Builds).Run);
     }
 }

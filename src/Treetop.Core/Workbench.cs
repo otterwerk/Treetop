@@ -3,27 +3,31 @@ namespace Treetop.Core;
 /// <summary>
 /// The builds on this PC and what can be done with them. It is used from one thread only, the window's.
 /// </summary>
-public sealed class Workbench(Setup setup, IProcesses processes)
+public sealed class Workbench(Product product, IProcesses processes)
 {
     private readonly SemaphoreSlim _oneAtATime = new(1);
     private readonly Dictionary<Build, CancellationTokenSource> _loading = [];
     private bool _checking;
 
-    public Setup Setup { get; } = setup;
-    public List<Build> Builds => Setup.Builds;
-    public List<Rule> Rules => Setup.Rules;
-    public List<Step> Steps => Setup.Steps;
+    public Product Product { get; } = product;
+    public List<Build> Builds => Product.Builds;
+    public List<Rule> Rules => Product.Rules;
+    public List<Step> Steps => Product.Steps;
+
+    /// <summary>Stops the products that can't run beside this one. False when one of them didn't end.</summary>
+    public Func<Task<bool>>? MakeRoom { get; set; }
+    private bool _makingRoom;
 
     /// <summary>Set once Azure DevOps is connected.</summary>
     public IBuildSource? Source { get; set; }
 
     /// <summary>Only one build runs at a time, because all of them use the same ports.</summary>
-    public Build? Running => Builds.FirstOrDefault(b => b.Line == Setup.RunningLine && b.Name == Setup.RunningName);
+    public Build? Running => Builds.FirstOrDefault(b => b.Line == Product.RunningLine && b.Name == Product.RunningName);
 
     /// <summary>Starting or stopping is under way.</summary>
     public bool Busy { get; private set; }
 
-    public bool IsAlive(Step step) => Setup.Programs.Any(p => p.Step == step.Name && processes.Alive(p));
+    public bool IsAlive(Step step) => Product.Programs.Any(p => p.Step == step.Name && processes.Alive(p));
 
     /// <summary>Programs that did not end when asked to.</summary>
     public bool Stuck { get; private set; }
@@ -45,7 +49,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     /// <summary>A download got further.</summary>
     public event Action? Progressed;
 
-    public string FolderOf(Build build) => Folders.Of(Setup.Folder, build.Line, build.Name);
+    public string FolderOf(Build build) => Folders.Of(Product.Folder, build.Line, build.Name);
 
     /// <summary>Makes the list match the disk, after a start of the app: folders may be gone.</summary>
     public void Look()
@@ -59,18 +63,18 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     public List<string> Lines =>
         [.. Rules.Select(r => r.Folder).Concat(Builds.Select(b => b.Line)).Where(l => Folders.Safe(l) is not null).Distinct()];
 
-    public LineSettings? Differences(string line) => Setup.Lines.GetValueOrDefault(line);
+    public LineSettings? Differences(string line) => Product.Lines.GetValueOrDefault(line);
 
     public List<(Step Item, Origin Origin)> StepsOf(string line) => Items.Of(Steps, Differences(line)?.Steps);
 
-    public List<(Change Item, Origin Origin)> ChangesOf(string line) => Items.Of(Setup.Changes, Differences(line)?.Changes);
+    public List<(Change Item, Origin Origin)> ChangesOf(string line) => Items.Of(Product.Changes, Differences(line)?.Changes);
 
-    private LineSettings Line(string line) => Setup.Lines.TryGetValue(line, out var found) ? found : Setup.Lines[line] = new();
+    private LineSettings Line(string line) => Product.Lines.TryGetValue(line, out var found) ? found : Product.Lines[line] = new();
 
     private static Differences<T> Part<T>(LineSettings line) where T : class, IItem =>
         (Differences<T>)(typeof(T) == typeof(Step) ? (object)line.Steps : line.Changes);
 
-    private List<T> Default<T>() where T : class, IItem => (List<T>)(typeof(T) == typeof(Step) ? (object)Steps : Setup.Changes);
+    private List<T> Default<T>() where T : class, IItem => (List<T>)(typeof(T) == typeof(Step) ? (object)Steps : Product.Changes);
 
     /// <summary>Gives a line its own copy of a default item, to be changed.</summary>
     public void ChangeFor<T>(string line, T item) where T : class, IItem
@@ -148,13 +152,13 @@ public sealed class Workbench(Setup setup, IProcesses processes)
                 part.Order.Clear();
         }
         if (!settings.Any)
-            Setup.Lines.Remove(line);
+            Product.Lines.Remove(line);
     }
 
     /// <summary>A default item is gone, so no line can differ on it any more.</summary>
     private void Dropped<T>(T item, T? next) where T : class, IItem
     {
-        foreach (var (name, settings) in Setup.Lines.ToList())
+        foreach (var (name, settings) in Product.Lines.ToList())
         {
             var part = Part<T>(settings);
             part.Own.RemoveAll(o => o.Id == item.Id);
@@ -175,8 +179,20 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         var mine = StepsOf(build.Line).Where(s => s.Origin != Origin.Off).Select(s => s.Item).ToList();
         if (mine.Count == 0)
             return;
-        if (Running is not null && !await Stop())
+        if (_makingRoom)
             return;
+        _makingRoom = true;
+        try
+        {
+            if (MakeRoom is not null && !await MakeRoom())
+                return;
+            if (Running is not null && !await Stop())
+                return;
+        }
+        finally
+        {
+            _makingRoom = false;
+        }
         var folder = FolderOf(build);
         var steps = mine.Where(s => s.Program.Trim().Length > 0).ToList();
         // A setup file may come from somebody else, so only programs inside the build are started.
@@ -197,27 +213,27 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             return;
         }
         (Busy, Problem, Stuck) = (true, null, false);
-        (Setup.RunningLine, Setup.RunningName) = (build.Line, build.Name);
-        Setup.Programs.Clear();
+        (Product.RunningLine, Product.RunningName) = (build.Line, build.Name);
+        Product.Programs.Clear();
         _starting = new();
         Changed?.Invoke();
         try
         {
             // Again at every start, so a change to your files counts right away.
-            Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
-            if (Setup.FixedFolder.Trim() is { Length: > 0 } fixedFolder)
+            Folders.CopyMyFiles(Product.Folder, build.Line, folder);
+            if (Product.FixedFolder.Trim() is { Length: > 0 } fixedFolder)
             {
                 // From here on the build is used through the fixed folder, also in {build}.
-                var link = Path.GetFullPath(Environment.ExpandEnvironmentVariables(fixedFolder), Setup.Folder);
+                var link = Path.GetFullPath(Environment.ExpandEnvironmentVariables(fixedFolder), Product.Folder);
                 Folders.Link(link, Path.GetFullPath(folder));
                 folder = link;
             }
             await MakeChanges(build, folder, _starting.Token);
             foreach (var step in steps)
             {
-                Setup.Programs.Add(processes.Start(step, ProgramOf(folder, step)));
+                Product.Programs.Add(processes.Start(step, ProgramOf(folder, step)));
                 Changed?.Invoke();
-                await WaitFor(step, Setup.Programs[^1], _starting.Token);
+                await WaitFor(step, Product.Programs[^1], _starting.Token);
             }
         }
         catch (OperationCanceledException)
@@ -292,7 +308,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         Changed?.Invoke();
         try
         {
-            foreach (var program in Enumerable.Reverse(Setup.Programs.ToList()))
+            foreach (var program in Enumerable.Reverse(Product.Programs.ToList()))
             {
                 if (!processes.Alive(program))
                     continue;
@@ -328,10 +344,10 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     /// <summary>Sees whether programs have ended on their own. Draws again when something changed.</summary>
     public void Watch()
     {
-        if (Busy || Setup.Programs.Count == 0)
+        if (Busy || Product.Programs.Count == 0)
             return;
-        var alive = Setup.Programs.Count(processes.Alive);
-        if (alive == Setup.Programs.Count)
+        var alive = Product.Programs.Count(processes.Alive);
+        if (alive == Product.Programs.Count)
             return;
         Forget();
         Changed?.Invoke();
@@ -339,9 +355,9 @@ public sealed class Workbench(Setup setup, IProcesses processes)
 
     private void Forget()
     {
-        Setup.Programs.RemoveAll(p => !processes.Alive(p));
-        if (Setup.Programs.Count == 0 && !Busy)
-            (Setup.RunningLine, Setup.RunningName, Stuck) = ("", "", false);
+        Product.Programs.RemoveAll(p => !processes.Alive(p));
+        if (Product.Programs.Count == 0 && !Busy)
+            (Product.RunningLine, Product.RunningName, Stuck) = ("", "", false);
     }
 
     /// <summary>Looks for new runs of every rule and downloads those that are wanted.</summary>
@@ -394,7 +410,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         if (build.State != State.NotHere || Source is not { } source || Rules.FirstOrDefault(r => r.Folder == build.Line) is not { } rule)
             return;
         // An empty or half typed folder in the settings must not put builds wherever Treetop happens to run.
-        if (!Path.IsPathFullyQualified(Setup.Folder))
+        if (!Path.IsPathFullyQualified(Product.Folder))
         {
             Problem = Texts.T("Under Settings, give a whole path for the versions, like C:\\Treetop.", "Gib in den Einstellungen einen ganzen Pfad für die Versionen an, etwa C:\\Treetop.");
             Changed?.Invoke();
@@ -419,7 +435,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
                 {
                     await source.Fetch(build.Run, rule, folder, percent, stop.Token);
                     await Task.Run(() => Folders.Unwrap(folder), stop.Token);
-                    Folders.CopyMyFiles(Setup.Folder, build.Line, folder);
+                    Folders.CopyMyFiles(Product.Folder, build.Line, folder);
                 });
                 done = true;
             }
@@ -493,25 +509,25 @@ public sealed class Workbench(Setup setup, IProcesses processes)
     /// <summary>Takes rules and start order from a setup file. What you had is replaced.</summary>
     public void Take(SetupFile file)
     {
-        Setup.Rules = file.Rules;
-        Setup.Steps = file.Steps;
+        Product.Rules = file.Rules;
+        Product.Steps = file.Steps;
         // Changes from somebody else stay off until you have looked at them.
         foreach (var change in file.Changes.Concat(file.Lines.Values.SelectMany(l => l.Changes.Own)))
             change.On = false;
-        Setup.Changes = file.Changes;
-        Setup.Lines = file.Lines;
+        Product.Changes = file.Changes;
+        Product.Lines = file.Lines;
         Changed?.Invoke();
     }
 
-    public void Add(Change change) { Setup.Changes.Add(change); Changed?.Invoke(); }
+    public void Add(Change change) { Product.Changes.Add(change); Changed?.Invoke(); }
 
     public void Remove(Change change)
     {
-        var at = Setup.Changes.IndexOf(change);
+        var at = Product.Changes.IndexOf(change);
         if (at < 0)
             return;
-        Setup.Changes.RemoveAt(at);
-        Dropped(change, Setup.Changes.ElementAtOrDefault(at));
+        Product.Changes.RemoveAt(at);
+        Dropped(change, Product.Changes.ElementAtOrDefault(at));
         Changed?.Invoke();
     }
 

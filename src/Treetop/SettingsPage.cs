@@ -18,16 +18,25 @@ internal sealed partial class MainWindow
     private string? _connectProblem;
     private bool _connecting;
 
-    /// <summary>Connects with what is saved, when the app starts.</summary>
+    /// <summary>What each workbench's source was made for, so that a changed project gets a new one.</summary>
+    private readonly Dictionary<Workbench, (string, string)> _connected = [];
+
+    /// <summary>Connects every product with what is saved, where it isn't yet.</summary>
     public async Task Reconnect()
     {
-        var setup = _bench.Setup;
-        if (setup.Organization.Length == 0 || _access.Read(new(setup.TokenFrom, setup.Organization)) is not { } secret)
-            return;
-        await Connect(setup.Organization, setup.Project, secret, setup.TokenFrom);
+        var setup = _grove.Setup;
+        foreach (var bench in _grove.Benches.ToList())
+        {
+            var (organization, project) = (setup.OrganizationOf(bench.Product), bench.Product.Project);
+            if (organization.Length == 0 || project.Length == 0
+                || bench.Source is not null && (!_connected.TryGetValue(bench, out var was) || was == (organization, project))
+                || _access.Read(new(setup.TokenFrom, organization)) is not { } secret)
+                continue;
+            await Connect(bench, organization, project, secret, setup.TokenFrom);
+        }
     }
 
-    private async Task Connect(string organization, string project, string secret, string from, bool save = false)
+    private async Task Connect(Workbench bench, string organization, string project, string secret, string from, bool save = false)
     {
         (_connecting, _connectProblem) = (true, null);
         Draw();
@@ -37,10 +46,14 @@ internal sealed partial class MainWindow
             if (save && !_access.Save(new(from, organization), secret))
                 _connectProblem = Texts.T("Connected, but the token couldn't be saved. It is gone after closing Treetop.",
                     "Verbunden, aber der Token konnte nicht gespeichert werden. Er ist nach dem Schließen weg.");
-            (_bench.Setup.Organization, _bench.Setup.Project, _bench.Setup.TokenFrom) = (organization, project, from);
-            _bench.Source = source;
+            var setup = _grove.Setup;
+            if (setup.Organization.Length == 0 || _grove.Benches.Count == 1)
+                setup.Organization = organization;
+            bench.Product.Organization = string.Equals(organization, setup.Organization, StringComparison.OrdinalIgnoreCase) ? "" : organization;
+            (bench.Product.Project, setup.TokenFrom) = (project, from);
+            (bench.Source, _connected[bench]) = (source, (organization, project));
             _typedToken = "";
-            _bench.Edited();
+            bench.Edited();
         }
         catch (Exception e) when (e is AzureException or ArgumentException)
         {
@@ -48,17 +61,17 @@ internal sealed partial class MainWindow
         }
         _connecting = false;
         Draw();
-        await _bench.Check();
+        await bench.Check();
     }
 
     private StackPanel Setup()
     {
-        var setup = _bench.Setup;
+        var setup = _grove.Setup;
         var language = Choice("Language", [Texts.T("Like Windows", "Wie Windows"), "English", "Deutsch"], (int)setup.Language, v =>
         {
             setup.Language = (Language)v;
             Texts.Use(setup.Language);
-            _bench.Edited();
+            _grove.Edited();
             // The list is closing right now, so the page is drawn a moment later.
             Dispatcher.UIThread.Post(Draw);
         });
@@ -68,7 +81,7 @@ internal sealed partial class MainWindow
         return Column(10, Head(Texts.T("Settings", "Einstellungen"), Texts.T("Where your builds come from and where they go.", "Woher deine Builds kommen und wohin sie gehen.")),
             Azure(),
             Card(Column(10,
-                Field(Texts.T("Versions are kept in", "Versionen liegen in"), FolderInput("VersionsFolder", setup.Folder, v => setup.Folder = v)),
+                Field(Several(Texts.T("Versions are kept in", "Versionen liegen in")), FolderInput("VersionsFolder", _bench.Product.Folder, v => _bench.Product.Folder = v)),
                 FixedFolder(),
                 Field(Texts.T("Language", "Sprache"), language),
                 Field(Texts.T("Appearance", "Aussehen"), theme),
@@ -79,12 +92,15 @@ internal sealed partial class MainWindow
             new MadeByOtters(Kit()));
     }
 
+    /// <summary>With more than one product, what belongs to one of them says which.</summary>
+    private string Several(string title) => _grove.Benches.Count > 1 ? $"{title}: {_bench.Product.Name}" : title;
+
     private StackPanel FixedFolder()
     {
-        var row = FolderInput("FixedFolder", _bench.Setup.FixedFolder, v => _bench.Setup.FixedFolder = v);
+        var row = FolderInput("FixedFolder", _bench.Product.FixedFolder, v => _bench.Product.FixedFolder = v);
         ((TextBox)row.Children[0]).PlaceholderText = @"C:\Product";
         return Column(3,
-            Field(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)"), row),
+            Field(Several(Texts.T("Fixed folder for the running version (optional)", "Fester Ordner für die laufende Version (optional)")), row),
             Label(Texts.T("A link that leads to whichever version you started. Programs start from there.",
                 "Eine Verknüpfung zur gerade gestarteten Version. Die Programme starten von dort."), 13, color: "Dim"));
     }
@@ -111,9 +127,9 @@ internal sealed partial class MainWindow
         {
             Name = "Tray",
             Content = Texts.T("Tray icon (closing the window keeps Treetop running there)", "Symbol im Infobereich (beim Schließen läuft Treetop dort weiter)"),
-            IsChecked = _bench.Setup.Tray,
+            IsChecked = _grove.Setup.Tray,
         };
-        box.IsCheckedChanged += (_, _) => { _bench.Setup.Tray = box.IsChecked == true; _bench.Edited(); };
+        box.IsCheckedChanged += (_, _) => { _grove.Setup.Tray = box.IsChecked == true; _grove.Edited(); };
         return box;
     }
 
@@ -193,7 +209,7 @@ internal sealed partial class MainWindow
         {
             await using var stream = await file.OpenWriteAsync();
             await using var writer = new StreamWriter(stream);
-            await writer.WriteAsync(SetupFile.Write(_bench.Setup));
+            await writer.WriteAsync(SetupFile.Write(_bench.Product));
             Tell(Texts.T("Saved.", "Gespeichert."));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -228,28 +244,30 @@ internal sealed partial class MainWindow
 
     private Border Azure()
     {
-        var setup = _bench.Setup;
-        var card = Column(10, Heading("Azure DevOps", 15));
+        var setup = _grove.Setup;
+        var organization = setup.OrganizationOf(_bench.Product);
+        var card = Column(10, Heading(Several("Azure DevOps"), 15));
         if (_connectProblem is { } problem)
             card.Children.Add(Label(problem, 14, color: "Warn"));
         if (_bench.Source is not null)
         {
             var from = setup.TokenFrom == Own ? "" : Texts.T($" with {setup.TokenFrom}'s token", $" mit dem Token von {setup.TokenFrom}");
-            card.Children.Add(Label(Texts.T($"Connected to {setup.Organization} / {setup.Project}{from}.", $"Verbunden mit {setup.Organization} / {setup.Project}{from}.")));
+            card.Children.Add(Label(Texts.T($"Connected to {organization} / {_bench.Product.Project}{from}.", $"Verbunden mit {organization} / {_bench.Product.Project}{from}.")));
             card.Children.Add(Left(Button("Disconnect", Texts.T("Disconnect", "Trennen"), () =>
             {
                 // Another app's token stays: it is that app's connection.
                 if (setup.TokenFrom == Own)
-                    _access.Forget(new(Own, setup.Organization));
-                _bench.Source = null;
+                    _access.Forget(new(Own, organization));
+                foreach (var bench in _grove.Benches.Where(b => setup.OrganizationOf(b.Product) == organization))
+                    bench.Source = null;
                 setup.TokenFrom = "";
                 _bench.Edited();
                 Draw();
             })));
             return Card(card);
         }
-        if (_typedPlace.Length == 0 && setup.Organization.Length > 0)
-            _typedPlace = $"https://dev.azure.com/{setup.Organization}/{setup.Project}";
+        if (_typedPlace.Length == 0 && organization.Length > 0)
+            _typedPlace = $"https://dev.azure.com/{organization}/{_bench.Product.Project}";
         var place = Input("Place", _typedPlace, v => _typedPlace = v, 420);
         place.PlaceholderText = "https://dev.azure.com/organization/project";
         card.Children.Add(Field(Texts.T("Address of your project", "Adresse deines Projekts"), place));
@@ -260,7 +278,7 @@ internal sealed partial class MainWindow
         var connect = Button("Connect", _connecting ? Texts.T("Connecting…", "Verbindet…") : Texts.T("Connect", "Verbinden"), () =>
         {
             if (Where() is { } at && _typedToken.Trim().Length > 0)
-                _ = Connect(at.Organization, at.Project, _typedToken, Own, save: true);
+                _ = Connect(_bench, at.Organization, at.Project, _typedToken, Own, save: true);
             else if (Where() is not null)
                 Say(Texts.T("Paste your token first.", "Füge zuerst deinen Token ein."));
         }, main: true);
@@ -277,7 +295,7 @@ internal sealed partial class MainWindow
                 if (!string.Equals(at.Organization, use.Organization, StringComparison.OrdinalIgnoreCase))
                     Say(Texts.T($"That token is for {use.Organization}.", $"Dieser Token ist für {use.Organization}."));
                 else if (_access.Read(use) is { } secret)
-                    _ = Connect(at.Organization, at.Project, secret, use.App);
+                    _ = Connect(_bench, at.Organization, at.Project, secret, use.App);
             }));
         }
         card.Children.Add(buttons);

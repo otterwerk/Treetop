@@ -47,7 +47,7 @@ internal sealed partial class MainWindow
     {
         try
         {
-            var root = _bench.Setup.Folder;
+            var root = _bench.Product.Folder;
             foreach (var folder in _bench.Rules.Where(r => Folders.Safe(r.Folder) is not null).Select(r => Folders.MyFiles(root, r.Folder)).Append(Folders.MyFiles(root)))
                 Directory.CreateDirectory(folder);
             await Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(Path.GetDirectoryName(Folders.MyFiles(root))!));
