@@ -22,6 +22,7 @@ internal sealed partial class MainWindow
         if (_wizard is not null)
             return;
         _nav.Children.Clear();
+        _carved.Children.Clear();
         var one = _grove.Benches.Count == 1;
         _nav.Children.Add(_homeSide);
         var at = 0;
@@ -39,7 +40,7 @@ internal sealed partial class MainWindow
                 }));
                 at++;
             }
-            _nav.Children.Add(Bud("AddBranch", Texts.T("+ Release line", "+ Release-Linie"), () => OpenSetUp("builds")));
+            _carved.Children.Add(Carving("AddBranch", Texts.T("+ release\nline", "+ Release-\nLinie"), Texts.T("Add a release line", "Release-Linie hinzufügen"), () => OpenSetUp("builds")));
         }
         else
         {
@@ -55,7 +56,7 @@ internal sealed partial class MainWindow
                 at++;
             }
         }
-        _nav.Children.Add(Bud("AddProduct", Texts.T("+ Add a product", "+ Produkt dazu"), () => StartWizard(adding: true)));
+        _carved.Children.Add(Carving("AddProduct", Texts.T("+ add a\nproduct", "+ Produkt\ndazu"), Texts.T("Add a product", "Produkt hinzufügen"), () => StartWizard(adding: true)));
     }
 
     /// <summary>A branch that grows out of the trunk, with a leaf at its tip that carries the name.</summary>
@@ -92,21 +93,29 @@ internal sealed partial class MainWindow
         return new Panel { Height = high + 6, Children = { wood, leaf } };
     }
 
-    /// <summary>Something still to grow: only words, quieter than what is there.</summary>
-    private static Button Bud(string name, string text, Action go)
+    /// <summary>Words cut into the bark: pale wood shows, with a dark edge above it.</summary>
+    private static Button Carving(string name, string text, string says, Action go)
     {
-        var bud = Button(name, text, go);
-        var ink = Look.Paint("#A9C7AE");
-        (bud.FontSize, bud.MinHeight, bud.Padding, bud.CornerRadius) = (12.5, 24, new(11, 1), new(8));
-        bud.HorizontalAlignment = HorizontalAlignment.Left;
-        (bud.Background, bud.BorderThickness, bud.Foreground) = (Brushes.Transparent, new(0), ink);
+        TextBlock Cut(string color, double down) => new()
+        {
+            Text = text, FontSize = 13, LineHeight = 15, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
+            Foreground = Look.Paint(color), RenderTransform = new TranslateTransform(0, down),
+        };
+        var pale = Cut("#E6C9A0", 0);
+        var carving = Button(name, "", go);
+        carving.Content = new Panel { Children = { Cut("#2A170A", -1.2), pale } };
+        carving.HorizontalAlignment = HorizontalAlignment.Stretch;
+        (carving.Background, carving.BorderThickness, carving.Padding, carving.MinHeight) = (Brushes.Transparent, new(0), new(0, 4), 0);
         foreach (var key in new[] { "PointerOver", "Pressed" })
         {
-            bud.Resources["ButtonBackground" + key] = Look.Paint("#1FFFFFFF");
-            bud.Resources["ButtonBorderBrush" + key] = Brushes.Transparent;
-            bud.Resources["ButtonForeground" + key] = Look.Paint("#F4F9F1");
+            carving.Resources["ButtonBackground" + key] = Brushes.Transparent;
+            carving.Resources["ButtonBorderBrush" + key] = Brushes.Transparent;
         }
-        return bud;
+        // The cut brightens under the mouse.
+        carving.PointerEntered += (_, _) => pale.Foreground = Look.Paint("#FFF3DF");
+        carving.PointerExited += (_, _) => pale.Foreground = Look.Paint("#E6C9A0");
+        ToolTip.SetTip(carving, says);
+        return carving.Say(says);
     }
 
     /// <summary>The part of "Set up" that is open, or empty.</summary>

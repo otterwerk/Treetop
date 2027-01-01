@@ -24,6 +24,12 @@ internal sealed partial class MainWindow : Window
     /// <summary>The product whose rules, order and changes the pages show.</summary>
     private Workbench _bench;
     private readonly StackPanel _nav = new() { Spacing = 4 };
+    /// <summary>What can still be added, cut into the foot of the trunk above Buildegard.</summary>
+    private readonly StackPanel _carved = new()
+    {
+        Spacing = 8, Width = 80, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new(Tree.Middle - 40, 0, 0, 180),
+    };
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;
     private Page _shown;
@@ -68,7 +74,7 @@ internal sealed partial class MainWindow : Window
         _homeSide = HomeButton("NavHomeSide", 16);
         _homeSide.HorizontalAlignment = HorizontalAlignment.Left;
         _trunk = Tree.Trunk();
-        var nav = new Border { Child = new Panel { Children = { _trunk, side } } }.Paint(Border.BackgroundProperty, "Nav");
+        var nav = new Border { Child = new Panel { Children = { _trunk, side, _carved } } }.Paint(Border.BackgroundProperty, "Nav");
 
         _scroll = new ScrollViewer { Content = _page, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         DockPanel.SetDock(nav, Dock.Left);
@@ -151,6 +157,7 @@ internal sealed partial class MainWindow : Window
         _homeTop.IsVisible = _crown.IsVisible;
         _homeTop.IsHitTestVisible = _wizard is null;
         _homeSide.IsVisible = !_bar.IsVisible;
+        _carved.IsVisible = _wizard is null;
     }
 
     private void Redraw()
