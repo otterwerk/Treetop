@@ -12,9 +12,8 @@ internal sealed partial class MainWindow
 {
     private StackPanel Rules()
     {
-        var page = Column(10, Head(Texts.T("Auto download", "Automatisch laden"),
-            Texts.T("Each rule is a release line: new pipeline runs that match it are downloaded on their own. A line can have its own start order and changes. Builds you download yourself stay until you delete them.",
-                "Jede Regel ist eine Release-Linie: Neue Pipeline-Läufe, die zu ihr passen, werden von selbst geladen. Eine Linie kann eine eigene Startreihenfolge und eigene Änderungen haben. Selbst geladene Builds bleiben, bis du sie löschst.")));
+        var page = Column(10, Label(Texts.T("Each release line downloads new pipeline runs that match it on its own. Builds you download yourself stay until you delete them.",
+            "Jede Release-Linie lädt neue Pipeline-Läufe, die zu ihr passen, von selbst. Selbst geladene Builds bleiben, bis du sie löschst."), 14, color: "Dim"));
         var at = 0;
         foreach (var rule in _bench.Rules)
         {

@@ -83,7 +83,7 @@ internal sealed partial class MainWindow
         var bench = _bench;
         if (_adding && _grove.Remove(bench))
             Choose(_grove.Benches[0]);
-        EndWizard(_adding ? Page.Product : Page.Versions);
+        EndWizard(_adding ? Page.Home : Page.Versions);
     }
 
     private void DrawWizard()

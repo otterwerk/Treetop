@@ -9,8 +9,7 @@ internal sealed partial class MainWindow
     private StackPanel ChangesPage()
     {
         var page = Column(10, _wizard is null
-            ? Head(Texts.T("Before start", "Vor dem Start"),
-                Texts.T("What Treetop changes each time a version starts, from top to bottom.", "Was Treetop bei jedem Start einer Version ändert, von oben nach unten."))
+            ? Label(Texts.T("What Treetop changes each time a version starts, from top to bottom.", "Was Treetop bei jedem Start einer Version ändert, von oben nach unten."), 14, color: "Dim")
             : Head(Texts.T("Change settings before each start?", "Vor jedem Start Einstellungen ändern?"),
                 Texts.T("A fresh build comes with default settings. If yours needs other values to run on this PC, such as your test database, Treetop can set them every time before it starts a version. If not, skip this.",
                     "Ein frischer Build bringt Standardeinstellungen mit. Braucht deiner auf diesem PC andere Werte, etwa deine Testdatenbank, setzt Treetop sie vor jedem Start. Wenn nicht, überspring das.")));

@@ -11,7 +11,8 @@ using static Treetop.Look;
 
 namespace Treetop;
 
-internal enum Page { Versions, Rules, Changes, Steps, Product, Setup }
+/// <summary>All products, one product's builds, setting one up, and Treetop's own settings.</summary>
+internal enum Page { Home, Versions, Product, Setup }
 
 internal sealed partial class MainWindow : Window
 {
@@ -24,6 +25,10 @@ internal sealed partial class MainWindow : Window
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;
     private Page _shown;
+    /// <summary>The release line the builds are narrowed to, or empty for all.</summary>
+    private string _filter = "";
+    /// <summary>The way to Treetop's own settings: in the title bar, or under the tree where there is none.</summary>
+    private readonly Button _appTop, _appSide;
     private readonly Updates? _updates;
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
     private Build? _deleting;
@@ -39,15 +44,21 @@ internal sealed partial class MainWindow : Window
         this.Paint(BackgroundProperty, "Page");
 
         var side = new DockPanel { Width = 190, Margin = new(10, 12, 10, 4) };
-        DockPanel.SetDock(_nav, Dock.Top);
-        side.Children.Add(_nav);
         if (updates is not null)
         {
             var news = new UpdateLine(updates, Kit(), PlacementMode.RightEdgeAlignedBottom, stretch: true) { Margin = new(0, 0, 0, 8) };
             DockPanel.SetDock(news, Dock.Bottom);
             side.Children.Add(news);
         }
+        _appSide = AppButton("NavSetupSide");
+        _appSide.HorizontalAlignment = HorizontalAlignment.Stretch;
+        DockPanel.SetDock(_appSide, Dock.Bottom);
+        side.Children.Add(_appSide);
+        DockPanel.SetDock(_otter, Dock.Bottom);
         side.Children.Add(_otter);
+        side.Children.Add(new ScrollViewer { Content = _nav, VerticalAlignment = VerticalAlignment.Top, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        _appTop = AppButton("NavSetup");
+        (_appTop.HorizontalAlignment, _appTop.VerticalAlignment) = (HorizontalAlignment.Right, VerticalAlignment.Top);
         _trunk = Tree.Trunk();
         var nav = new Border { Child = new Panel { Children = { _trunk, side } } }.Paint(Border.BackgroundProperty, "Nav");
 
@@ -65,7 +76,15 @@ internal sealed partial class MainWindow : Window
         var crown = Tree.Crown();
         Content = null;
         var plain = new TextBlock { Text = "Treetop", FontFamily = Look.Head, FontSize = 16, Margin = new(208, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, IsVisible = false };
-        Content = new Panel { Children = { inside, crown, plain } };
+        // Left of the window's own buttons, wherever the window has its edge.
+        inside.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == MarginProperty)
+                Place();
+        };
+        Place();
+        void Place() => _appTop.Margin = new(0, inside.Margin.Top + 4, inside.Margin.Right + 150, 0);
+        Content = new Panel { Children = { inside, crown, plain, _appTop } };
         (_crown, _plainName) = (crown, plain);
         // Where the desktop draws its own title bar there is no crown, and the menu starts at the top.
         _bar = bar;
@@ -89,13 +108,13 @@ internal sealed partial class MainWindow : Window
 
         // Only the list of versions changes on its own. Other pages are not drawn again while you type in them.
         _grove.Changed += Redraw;
-        _grove.Changed += Picked;
+        _grove.Changed += Menu;
         _grove.Changed += Pose;
         _grove.Progressed += Redraw;
         Closed += (_, _) =>
         {
             _grove.Changed -= Redraw;
-            _grove.Changed -= Picked;
+            _grove.Changed -= Menu;
             _grove.Changed -= Pose;
             _grove.Progressed -= Redraw;
         };
@@ -115,11 +134,14 @@ internal sealed partial class MainWindow : Window
         var grown = _wizard is null or 6;
         _crown.IsVisible = _bar.IsVisible && grown;
         _plainName.IsVisible = _bar.IsVisible && !grown;
+        _appTop.IsVisible = _bar.IsVisible && _wizard is null;
+        _appSide.IsVisible = !_bar.IsVisible && _wizard is null;
     }
 
     private void Redraw()
     {
-        if (_wizard is { } step ? step == 3 : _shown == Page.Versions)
+        // A list of versions that is open stays open.
+        if (_wizard is { } step ? step == 3 : _shown is Page.Home or Page.Versions && !Choosing())
             Draw();
     }
 
@@ -130,7 +152,7 @@ internal sealed partial class MainWindow : Window
     {
         (_shown, _deleting, _picking) = (page, null, false);
         // The folder for the versions or a product's project may have been changed.
-        if (page == Page.Versions)
+        if (page is Page.Home or Page.Versions)
         {
             _grove.Look();
             _ = Reconnect();
@@ -149,26 +171,13 @@ internal sealed partial class MainWindow : Window
             DrawWizard();
             return;
         }
-        // The product heads the menu: what stands under it is about that one. Treetop's own settings are apart.
-        _nav.Children.Add(ProductPick());
-        foreach (var (page, text) in new[]
-        {
-            (Page.Versions, Texts.T("Versions", "Versionen")),
-            (Page.Rules, Texts.T("Auto download", "Automatisch laden")),
-            (Page.Changes, Texts.T("Before start", "Vor dem Start")),
-            (Page.Steps, Texts.T("Start order", "Startreihenfolge")),
-            (Page.Product, Texts.T("Product settings", "Produkteinstellungen")),
-        })
-            _nav.Children.Add(NavButton(page, text));
-        var apart = new Border { Height = 1, Margin = new(8, 8), Opacity = .35 }.Paint(Border.BackgroundProperty, "NavInk");
-        _nav.Children.Add(apart);
-        _nav.Children.Add(NavButton(Page.Setup, Texts.T("Treetop settings", "Treetop-Einstellungen")));
+        if (_shown == Page.Home && _grove.Benches.Count == 1)
+            _shown = Page.Versions;
+        Menu();
         var content = _shown switch
         {
+            Page.Home => Home(),
             Page.Versions => Versions(),
-            Page.Rules => Rules(),
-            Page.Changes => ChangesPage(),
-            Page.Steps => Steps(),
             Page.Product => ProductPage(),
             _ => Setup(),
         };
@@ -176,21 +185,12 @@ internal sealed partial class MainWindow : Window
         _page.Content = content;
     }
 
-    private Button NavButton(Page page, string text)
+    private Button AppButton(string name)
     {
-        var on = page == _shown;
-        var button = Button("Nav" + page, text, () => Show(page));
-        button.HorizontalAlignment = HorizontalAlignment.Stretch;
-        button.HorizontalContentAlignment = HorizontalAlignment.Left;
-        button.BorderThickness = new(0);
-        if (on)
-            button.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
-        else
-        {
-            button.Background = Brushes.Transparent;
-            button.Paint(ForegroundProperty, "NavInk");
-        }
-        button.FontWeight = on ? FontWeight.Medium : FontWeight.Normal;
+        var button = Button(name, Texts.T("Treetop settings", "Treetop-Einstellungen"), () => Show(Page.Setup));
+        (button.FontSize, button.MinHeight, button.Background) = (13, 30, Brushes.Transparent);
+        button.Foreground = Look.Paint("#F4F9F1");
+        button.BorderBrush = Look.Paint("#55FFFFFF");
         return button;
     }
 

@@ -1,106 +1,97 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
-using Path = Avalonia.Controls.Shapes.Path;
 using static Treetop.Look;
 
 namespace Treetop;
 
-/// <summary>The product that heads the menu, and its own settings.</summary>
+/// <summary>The menu that grows on the tree, and setting up a product.</summary>
 internal sealed partial class MainWindow
 {
     private Workbench? _removing;
 
-    private Button? _picker;
+    /// <summary>The release lines of a product: those with a rule, then any others a build came from.</summary>
+    private static List<string> LinesOf(Workbench bench) =>
+        bench.Rules.Select(r => r.Folder).Concat(bench.Builds.Select(b => b.Line)).Where(l => l.Length > 0).Distinct().ToList();
 
-    /// <summary>The chosen product as a card at the head of the menu, opening the others.</summary>
-    private Button ProductPick()
+    /// <summary>The branches on the tree: the release lines while there is one product, else the products.</summary>
+    private void Menu()
     {
-        var list = new StackPanel { Spacing = 2, MinWidth = 230 };
-        var flyout = new Flyout { Content = list, Placement = PlacementMode.BottomEdgeAlignedLeft };
-        var chevron = new Path { Data = Geometry.Parse("M0 0L5 5L10 0"), StrokeThickness = 1.6, VerticalAlignment = VerticalAlignment.Center }.Paint(Shape.StrokeProperty, "NavInk");
-        var face = new DockPanel();
-        DockPanel.SetDock(chevron, Dock.Right);
-        face.Children.AddRange([chevron, Entry(_bench, "NavInk", 104)]);
-        var picker = new Button
+        if (_wizard is not null)
+            return;
+        _nav.Children.Clear();
+        var one = _grove.Benches.Count == 1;
+        var home = _shown == (one ? Page.Versions : Page.Home) && (!one || _filter.Length == 0);
+        _nav.Children.Add(Branch("NavHome", Texts.T("Home", "Start"), null, home, () =>
         {
-            Name = "ProductPick", Content = face, Flyout = flyout, CornerRadius = new(12), Padding = new(9, 8),
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Background = Look.Paint("#33000000"), BorderBrush = Look.Paint("#30FFFFFF"), BorderThickness = new(1),
-            Margin = new(0, 0, 0, 10),
-        };
-        picker.Say(Texts.T($"Product: {_bench.Product.Name}", $"Produkt: {_bench.Product.Name}"));
-
-        var i = 0;
-        foreach (var bench in _grove.Benches)
+            _filter = "";
+            Show(one ? Page.Versions : Page.Home);
+        }));
+        var at = 0;
+        if (one)
         {
-            var other = bench;
-            var row = Button("Pick" + i++, "", () =>
+            foreach (var line in LinesOf(_bench))
             {
-                flyout.Hide();
-                // The list is closing right now, so the page is drawn a moment later.
-                Dispatcher.UIThread.Post(() =>
+                var builds = _bench.Builds.Where(b => b.Line == line).ToList();
+                var state = _bench.Running is { } running && running.Line == line ? "● " + running.Name
+                    : builds.MaxBy(b => b.Run)?.Name ?? Texts.T("No builds yet", "Noch keine Builds");
+                _nav.Children.Add(Branch("Branch" + at++, line, state, _shown == Page.Versions && _filter == line, () =>
+                {
+                    _filter = line;
+                    Show(Page.Versions);
+                }));
+            }
+            _nav.Children.Add(Branch("AddBranch", Texts.T("+ Release line", "+ Release-Linie"), null, false, () => OpenSetUp("builds")));
+        }
+        else
+        {
+            foreach (var bench in _grove.Benches)
+            {
+                var other = bench;
+                var state = bench.Running is { } running ? "● " + running.Name : Texts.T("Not running", "Läuft nicht");
+                _nav.Children.Add(Branch("Product" + at++, bench.Product.Name, state, bench == _bench && _shown is Page.Versions or Page.Product, () =>
                 {
                     Choose(other);
-                    Show(_shown);
-                });
-            });
-            row.Content = Entry(other, "Ink", 180);
-            row.HorizontalAlignment = HorizontalAlignment.Stretch;
-            row.HorizontalContentAlignment = HorizontalAlignment.Left;
-            row.BorderThickness = new(0);
-            row.Background = Brushes.Transparent;
-            if (other == _bench)
-                row.Paint(BackgroundProperty, "Sel");
-            list.Children.Add(row);
+                    Show(Page.Versions);
+                }));
+            }
         }
-        var line = new Border { Height = 1, Margin = new(4, 4) }.Paint(Border.BackgroundProperty, "Line");
-        var add = Button("PickAdd", Texts.T("+  Add a product…", "+  Produkt hinzufügen…"), () =>
-        {
-            flyout.Hide();
-            Dispatcher.UIThread.Post(() => StartWizard(adding: true));
-        });
-        add.HorizontalAlignment = HorizontalAlignment.Stretch;
-        add.HorizontalContentAlignment = HorizontalAlignment.Left;
-        add.BorderThickness = new(0);
-        add.Background = Brushes.Transparent;
-        list.Children.AddRange([line, add]);
-        return _picker = picker;
+        _nav.Children.Add(Branch("AddProduct", Texts.T("+ Add a product", "+ Produkt dazu"), null, false, () => StartWizard(adding: true)));
     }
 
-    /// <summary>A product with its letter, its name and what of it runs.</summary>
-    private static StackPanel Entry(Workbench bench, string ink, double width)
+    /// <summary>A leaf on the tree, with the branch it grows on.</summary>
+    private static DockPanel Branch(string name, string title, string? state, bool on, Action go)
     {
-        var name = bench.Product.Name.Trim();
-        var letter = new Border
+        var words = Column(0, new TextBlock { Text = title, FontSize = 14, FontWeight = on ? FontWeight.Bold : FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (state is not null)
+            words.Children.Add(new TextBlock { Text = state, FontSize = 12, Opacity = .8, TextTrimming = TextTrimming.CharacterEllipsis });
+        var leaf = Button(name, "", go);
+        leaf.Content = words;
+        leaf.HorizontalAlignment = HorizontalAlignment.Stretch;
+        leaf.HorizontalContentAlignment = HorizontalAlignment.Left;
+        (leaf.CornerRadius, leaf.Padding, leaf.BorderThickness) = (new(14, 4, 14, 4), new(11, 5), new(1));
+        leaf.BorderBrush = Look.Paint("#30FFFFFF");
+        leaf.Say(state is null ? title : $"{title}, {state}");
+        if (on)
         {
-            Width = 30, Height = 30, CornerRadius = new(9),
-            Child = new TextBlock
-            {
-                Text = name.Length > 0 ? name[..1].ToUpperInvariant() : "?", FontFamily = Look.Head, FontSize = 14,
-                Foreground = Look.Paint("#132A1E"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            },
-            Background = Look.Paint("#C5E3B8"),
-        };
-        var running = bench.Running;
-        var title = new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeight.Bold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = width }.Paint(TextBlock.ForegroundProperty, ink);
-        var state = new TextBlock
+            leaf.Paint(BackgroundProperty, "NavOn").Foreground = Look.Paint("#132A1E");
+        }
+        else
         {
-            Text = running is null ? Texts.T("Nothing running", "Läuft nichts") : "● " + running.Name,
-            FontSize = 12, Opacity = .75, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = width,
-        }.Paint(TextBlock.ForegroundProperty, ink);
-        var words = Column(0, title, state);
-        words.VerticalAlignment = VerticalAlignment.Center;
-        return Row(9, letter, words);
+            leaf.Paint(BackgroundProperty, "Leaf").Foreground = Look.Paint("#F4F9F1");
+        }
+        var twig = new Border { Width = 12, Height = 6, CornerRadius = new(3, 0, 0, 3), VerticalAlignment = VerticalAlignment.Center }.Paint(Border.BackgroundProperty, "BarkLit");
+        DockPanel.SetDock(twig, Dock.Left);
+        return new DockPanel { Margin = new(0, 0, 14, 0), Children = { twig, leaf } };
     }
 
-    /// <summary>The picker says what runs, on whichever page you are.</summary>
-    private void Picked()
+    /// <summary>The part of "Set up" that is open, or empty.</summary>
+    private string _section = "";
+
+    internal void OpenSetUp(string section)
     {
-        if (_wizard is null && _picker is { Flyout.IsOpen: false } old && _nav.Children.IndexOf(old) is var at and >= 0)
-            _nav.Children[at] = ProductPick();
+        _section = section;
+        Show(Page.Product);
     }
 
     /// <summary>Shows another product on the pages that are about one.</summary>
@@ -110,23 +101,75 @@ internal sealed partial class MainWindow
         _grove.Setup.Chosen = bench.Product.Id;
         _grove.Edited();
         _picking = false;
+        _filter = "";
         (_line, _typedPlace, _typedToken, _connectProblem, _picked, _shared) = ("", "", "", null, null, null);
     }
 
-    /// <summary>What belongs to the product that heads the menu.</summary>
+    /// <summary>Everything that is set up once, as four lines that say what they hold. One is open at a time.</summary>
     private StackPanel ProductPage()
     {
         var bench = _bench;
         var product = bench.Product;
-        var page = Column(10, Head(Texts.T("Product settings", "Produkteinstellungen"),
-            Texts.T($"Only for {product.Name}.", $"Nur für {product.Name}.")),
-            Card(Column(10,
-                Field("Name", Input("ProductName", product.Name, v => { product.Name = v; _grove.Edited(); }, 300)),
-                Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), Suggest("Project", product.Project, v => product.Project = v.Trim(), 300, () => OfferProjects(product))))),
-            Azure(),
-            Card(Column(10,
-                Field(Texts.T("Versions are kept in", "Versionen liegen in"), FolderInput("VersionsFolder", product.Folder, v => product.Folder = v)),
-                FixedFolder())));
+        var back = Left(Button("Back", "‹ " + product.Name, () => Show(Page.Versions)));
+        var page = Column(10, back, Head(Texts.T($"Set up {product.Name}", $"{product.Name} einrichten"),
+            Texts.T("Open only what you want to change.", "Öffne nur, was du ändern willst.")));
+        var lines = LinesOf(bench);
+        var changes = product.Changes.Count;
+        var names = bench.Steps.Select(s => s.Name).Where(n => n.Length > 0).ToList();
+        page.Children.Add(Section("builds", Texts.T("Where builds come from", "Woher die Builds kommen"),
+            bench.Source is null ? Texts.T("Not connected", "Nicht verbunden")
+                : lines.Count == 0 ? Texts.T("No release line yet", "Noch keine Release-Linie") : string.Join(", ", lines),
+            () => Column(10, Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), Suggest("Project", product.Project, v => product.Project = v.Trim(), 300, () => OfferProjects(product))), Azure(), Rules())));
+        page.Children.Add(Section("before", Texts.T("Before each start", "Vor jedem Start"),
+            changes == 0 ? Texts.T("Nothing is changed", "Nichts wird geändert") : changes == 1 ? Texts.T("1 change", "1 Änderung") : Texts.T($"{changes} changes", $"{changes} Änderungen"),
+            ChangesPage));
+        page.Children.Add(Section("order", Texts.T("What starts", "Was startet"),
+            names.Count == 0 ? Texts.T("Nothing yet", "Noch nichts") : string.Join(" → ", names),
+            Steps));
+        page.Children.Add(Section("product", Texts.T("Name, folder, running alongside", "Name, Ordner, nebeneinander"), product.Folder, About));
+        return page;
+    }
+
+    private Border Section(string key, string title, string summary, Func<Control> content)
+    {
+        var open = _section == key;
+        var head = Button("Section" + key, "", () =>
+        {
+            (_section, _picking, _line) = (open ? "" : key, false, "");
+            Draw();
+        });
+        var says = new TextBlock { Text = summary, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new(14, 0, 0, 0) }.Paint(TextBlock.ForegroundProperty, "Dim");
+        var name = Heading(title, 14);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var face = new DockPanel();
+        DockPanel.SetDock(name, Dock.Left);
+        face.Children.AddRange([name, says]);
+        head.Content = face;
+        head.HorizontalAlignment = HorizontalAlignment.Stretch;
+        head.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        (head.Background, head.BorderThickness, head.Padding) = (Brushes.Transparent, new(0), new(14, 10));
+        head.Say($"{title}: {summary}");
+        var all = Column(0, head);
+        if (open)
+        {
+            var inside = content();
+            inside.Margin = new(14, 2, 14, 14);
+            all.Children.Add(inside);
+        }
+        var card = Card(all);
+        card.Padding = default;
+        return card;
+    }
+
+    /// <summary>Name, folders, which products may run beside it, and the setup file.</summary>
+    private StackPanel About()
+    {
+        var bench = _bench;
+        var product = bench.Product;
+        var page = Column(10,
+            Field("Name", Input("ProductName", product.Name, v => { product.Name = v; _grove.Edited(); }, 300)),
+            Field(Texts.T("Versions are kept in", "Versionen liegen in"), FolderInput("VersionsFolder", product.Folder, v => product.Folder = v)),
+            FixedFolder());
         var others = _grove.Benches.Where(b => b != bench).Select(b => b.Product).ToList();
         if (others.Count > 0)
         {
@@ -139,28 +182,27 @@ internal sealed partial class MainWindow
                 beside.Children.Add(box);
             }
             beside.Children.Add(Label(Texts.T("Starting one stops those it can't run with.", "Beim Start werden die beendet, mit denen es nicht zusammen läuft."), 13, color: "Dim"));
-            page.Children.Add(Card(beside));
+            page.Children.Add(beside);
         }
         page.Children.Add(Sharing());
-        var buttons = Row(8, Button("AddProduct", Texts.T("Add a product", "Produkt hinzufügen"), () => StartWizard(adding: true)));
         if (others.Count > 0 && _removing == bench)
             page.Children.Add(Row(8,
                 Label(Texts.T($"Forget {product.Name}? Its files stay on this PC.", $"{product.Name} vergessen? Die Dateien bleiben auf diesem PC."), 14, color: "Warn"),
                 Button("YesRemove", Texts.T("Remove", "Entfernen"), () =>
                 {
                     _removing = null;
-                    if (_grove.Remove(bench))
-                        Choose(_grove.Benches[0]);
-                    Draw();
+                    if (!_grove.Remove(bench))
+                        return;
+                    Choose(_grove.Benches[0]);
+                    Show(Page.Home);
                 }),
                 Button("NoRemove", Texts.T("Keep", "Behalten"), () => { _removing = null; Draw(); })));
         else if (others.Count > 0)
         {
             var remove = Button("RemoveProduct", Texts.T("Remove this product", "Dieses Produkt entfernen"), () => { _removing = bench; Draw(); });
             remove.IsEnabled = bench.Running is null && !bench.Busy;
-            buttons.Children.Add(remove);
+            page.Children.Add(Left(remove));
         }
-        page.Children.Add(buttons);
         return page;
     }
 }

@@ -56,10 +56,9 @@ public sealed class WindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static void Open(Window w, string name)
+    private static void Part(MainWindow w, string section)
     {
-        var button = Find<Button>(w, name);
-        button.Flyout!.ShowAt(button);
+        w.OpenSetUp(section);
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -112,7 +111,7 @@ public sealed class WindowTests
         Click(w, "Connect");
         Shot(w, "settings");
         Assert.Contains("Connected to contoso / Product.", Words(w));
-        Click(w, "NavVersions");
+        Click(w, "Back");
         Assert.Contains("4.2.7", Words(w));
         return Task.CompletedTask;
     }, connected: false);
@@ -128,6 +127,12 @@ public sealed class WindowTests
         w.CaptureRenderedFrame(); // hit testing asks what was last drawn
         var middle = bar.TranslatePoint(new(bar.Bounds.Width / 2, bar.Bounds.Height / 2), w)!.Value;
         Assert.Same(bar, w.InputHitTest(middle));
+        // With the bar there, Treetop's settings are in it.
+        Assert.True(Find<Button>(w, "NavSetup").IsVisible);
+        Assert.False(Find<Button>(w, "NavSetupSide").IsVisible);
+        Shot(w, "title-bar");
+        Click(w, "NavSetup");
+        Assert.Contains("Language", Words(w));
         return Task.CompletedTask;
     });
 
@@ -135,7 +140,12 @@ public sealed class WindowTests
     public Task A_second_product_is_added_and_listed() => On(async (w, bench) =>
     {
         bench.Product.Organization = "contoso";
-        Click(w, "NavProduct");
+        // One product: its release lines are the branches.
+        Click(w, "Branch0");
+        Assert.Contains("4.2", Words(w));
+        Shot(w, "one-product-line");
+        Click(w, "NavHome");
+        Shot(w, "one-product");
         Click(w, "AddProduct");
         // Cancelled, it is forgotten again.
         Click(w, "WizardCancel");
@@ -150,22 +160,24 @@ public sealed class WindowTests
         Assert.Contains("Runs together with", Words(w));
         Shot(w, "wizard-done-second");
         Click(w, "WizardNext");
-        // The new one heads the menu, and every page under it is about that one.
-        var pick = Find<Button>(w, "ProductPick");
-        Assert.Equal("Product: Product 2", Avalonia.Automation.AutomationProperties.GetName(pick));
-        Click(w, "NavProduct");
+        // Now the products are the branches, and home shows them all.
+        Assert.Contains("Product 2", Words(w));
+        Part(w, "product");
         Assert.True(Find<CheckBox>(w, "Together0").IsChecked);
-        Assert.Contains("Only for Product 2.", Words(w));
+        Assert.Contains("Set up Product 2", Words(w));
         Shot(w, "product-settings");
-        Click(w, "NavVersions");
-        Shot(w, "versions-second-product");
-        Assert.DoesNotContain("4.2.7", Words(w));
-        Open(w, "ProductPick");
-        Shot(w, "picker");
-        Click(w, "Pick0");
+        Click(w, "NavHome");
+        Assert.Contains("What's running", Words(w));
+        Shot(w, "home");
+        var version = Find<ComboBox>(w, "Version0");
+        version.SelectedIndex = 1;
+        Click(w, "HomeStart0");
+        Assert.NotNull(bench.Running);
+        Shot(w, "home-running");
+        Click(w, "Open0");
         Assert.Contains("4.2.7", Words(w));
         Shot(w, "versions-first-product");
-        Click(w, "NavSetup");
+        Click(w, "NavSetupSide");
         Shot(w, "app-settings");
         await Task.CompletedTask;
     });
@@ -225,7 +237,7 @@ public sealed class WindowTests
             Shot(w, "wizard-6");
             Click(w, "WizardNext");
             Assert.True(grove.Setup.Welcomed);
-            Assert.NotNull(Find<Button>(w, "NavVersions"));
+            Assert.NotNull(Find<Button>(w, "SetUp"));
         }
         finally
         {
@@ -238,7 +250,7 @@ public sealed class WindowTests
     [Fact]
     public Task A_rule_offers_what_the_pipelines_have() => On(async (w, bench) =>
     {
-        Click(w, "NavRules");
+        Part(w, "builds");
         var branch = Find<AutoCompleteBox>(w, "Branch0");
         branch.GetVisualDescendants().OfType<TextBox>().First().Focus();
         Dispatcher.UIThread.RunJobs();
@@ -266,7 +278,7 @@ public sealed class WindowTests
         var file = Path.Combine(bench.FolderOf(build), "Server", "appsettings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, """{"ConnectionStrings":{"Main":"Server=a","Port":5},"List":[1]}""");
-        Click(w, "NavChanges");
+        Part(w, "before");
         Click(w, "AddJsonValue");
         Find<TextBox>(w, "Setting0").Text = "Server=b";
         Find<TextBox>(w, "NewKey").Text = "ConnectionStrings:Port:Low";
@@ -294,7 +306,7 @@ public sealed class WindowTests
         await bench.Download(build);
         Directory.CreateDirectory(Path.Combine(bench.FolderOf(build), "Bridge"));
         File.WriteAllText(Path.Combine(bench.FolderOf(build), "Bridge", "Bridge.exe"), "");
-        Click(w, "NavSteps");
+        Part(w, "order");
         Assert.Contains("Bridge\\Bridge.exe", Words(w));
         Click(w, "AddProgram0");
         Assert.Equal(["Server", "Worker", "Client", "Bridge"], bench.Steps.Select(s => s.Name));
@@ -302,6 +314,8 @@ public sealed class WindowTests
         // With the mouse: the third one's grip, dropped on the first.
         var grips = w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "⠿").ToList();
         Point At(Visual v) => v.TranslatePoint(new(v.Bounds.Width / 2, v.Bounds.Height / 2), w)!.Value;
+        grips[2].BringIntoView();
+        Dispatcher.UIThread.RunJobs();
         w.CaptureRenderedFrame();
         w.MouseDown(At(grips[2]), MouseButton.Left);
         w.MouseMove(At(grips[1]), RawInputModifiers.LeftMouseButton);
@@ -324,7 +338,7 @@ public sealed class WindowTests
     [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
     {
-        Click(w, "NavChanges");
+        Part(w, "before");
         Click(w, "AddJsonValue");
         Find<TextBox>(w, "SettingsPath").Text = "appsettings.json";
         Find<TextBox>(w, "NewKey").Text = "Logging:Level";
@@ -334,11 +348,15 @@ public sealed class WindowTests
         foreach (var kind in Enum.GetValues<ChangeKind>().Where(k => k != ChangeKind.JsonValue))
             Click(w, "Add" + kind);
         Assert.Equal(4, bench.Product.Changes.Count);
-        foreach (var page in new[] { "Rules", "Changes", "Steps", "Setup" })
+        Part(w, "");
+        Shot(w, "set-up");
+        foreach (var part in new[] { "builds", "before", "order", "product" })
         {
-            Click(w, "Nav" + page);
-            Shot(w, page.ToLowerInvariant());
+            Part(w, part);
+            Shot(w, part);
         }
+        Click(w, "NavSetupSide");
+        Shot(w, "setup");
         Assert.Contains("Einstellungen", Words(w));
         // She rakes until a build is on its way, then waters.
         var otter = w.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "Buildegard");
@@ -353,7 +371,7 @@ public sealed class WindowTests
         bench.Remove(nothing);
         Assert.Equal("rake", otter.Tag);
         // A release line: one item switched off, one added, shown with where it comes from.
-        Click(w, "NavSteps");
+        Part(w, "order");
         Click(w, "Line1");
         Click(w, "Up2");
         Shot(w, "line-order");
@@ -368,15 +386,15 @@ public sealed class WindowTests
         Assert.Empty(bench.Product.Lines);
         Click(w, "Line0");
 
-        Click(w, "NavSteps");
+        Part(w, "order");
         Click(w, "Up1");
         Assert.Equal("Worker", bench.Steps[0].Name);
         Click(w, "AddStep");
         Assert.Equal(4, bench.Steps.Count);
-        Click(w, "NavRules");
+        Part(w, "builds");
         Click(w, "RemoveRule1");
         Assert.Single(bench.Rules);
-        Click(w, "NavVersions");
+        Click(w, "NavHome");
         Shot(w, "versions-de");
         return Task.CompletedTask;
     }, Language.German);
