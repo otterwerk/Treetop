@@ -105,35 +105,50 @@ public sealed class Workbench(Setup setup, IProcesses processes)
         var part = Part<T>(settings);
         part.Own.RemoveAll(o => o.Id == item.Id);
         part.Off.Remove(item.Id);
-        if (!settings.Any)
-            Setup.Lines.Remove(line);
+        Tidy<T>(line);
         Changed?.Invoke();
     }
 
-    /// <summary>Moves an item only this line has one place up.</summary>
+    /// <summary>Moves an item one place up on this line only. The default and the other lines stay as they are.</summary>
     public void MoveUpFor<T>(string line, T item) where T : class, IItem
+    {
+        var part = Part<T>(Line(line));
+        var ids = Items.Of(Default<T>(), part).Select(x => x.Item.Id).ToList();
+        var at = ids.IndexOf(item.Id);
+        if (at > 0)
+        {
+            (ids[at - 1], ids[at]) = (ids[at], ids[at - 1]);
+            part.Order = ids;
+        }
+        Tidy<T>(line);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The line starts in the order of the default again. Its other differences stay.</summary>
+    public void DefaultOrder<T>(string line) where T : class, IItem
+    {
+        if (Differences(line) is not { } settings)
+            return;
+        Part<T>(settings).Order.Clear();
+        Tidy<T>(line);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Forgets an order that says nothing anymore, and a line that differs in nothing.</summary>
+    private void Tidy<T>(string line) where T : class, IItem
     {
         if (Differences(line) is not { } settings)
             return;
         var part = Part<T>(settings);
-        var all = Items.Of(Default<T>(), part);
-        var at = all.FindIndex(x => x.Item == item);
-        if (at <= 0)
-            return;
-        var above = all[at - 1];
-        part.Own.Remove(item);
-        if (above.Origin == Origin.Added)
+        if (part.Order.Count > 0)
         {
-            item.Before = above.Item.Before;
-            part.Own.Insert(part.Own.IndexOf(above.Item), item);
+            var natural = Items.Of(Default<T>(), new Differences<T> { Own = part.Own, Off = part.Off }).Select(x => x.Item.Id).ToList();
+            part.Order.RemoveAll(id => !natural.Contains(id));
+            if (Items.Of(Default<T>(), part).Select(x => x.Item.Id).SequenceEqual(natural))
+                part.Order.Clear();
         }
-        else
-        {
-            // In front of a default item, after what is already there.
-            item.Before = above.Item.Id;
-            part.Own.Add(item);
-        }
-        Changed?.Invoke();
+        if (!settings.Any)
+            Setup.Lines.Remove(line);
     }
 
     /// <summary>A default item is gone, so no line can differ on it any more.</summary>
@@ -146,8 +161,7 @@ public sealed class Workbench(Setup setup, IProcesses processes)
             part.Off.Remove(item.Id);
             foreach (var added in part.Own.Where(o => o.Before == item.Id))
                 added.Before = next?.Id ?? "";
-            if (!settings.Any)
-                Setup.Lines.Remove(name);
+            Tidy<T>(name);
         }
     }
 

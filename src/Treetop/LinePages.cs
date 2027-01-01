@@ -37,13 +37,15 @@ internal sealed partial class MainWindow
         (_line.Length == 0 ? defaults.Select(d => (d, Origin.Default)) : of(_line)).ToList().Select((x, i) => (x.Item1, x.Item2, i));
 
     /// <summary>An item the line takes from the default, or leaves out.</summary>
-    private Border Inherited<T>(T item, Origin origin, int i, string name, string detail) where T : class, IItem
+    private Border Inherited<T>(T item, Origin origin, int i, string name, string detail, bool sortable = false) where T : class, IItem
     {
         var off = origin == Origin.Off;
         var buttons = off
             ? Row(6, Button("UseDefault" + i, Texts.T("Use default", "Wie Standard"), () => { _bench.UseDefault(_line, item); Draw(); }))
             : Row(6, Button("Edit" + i, Texts.T("Change", "Ändern"), () => { _bench.ChangeFor(_line, item); Draw(); }),
                 Button("Off" + i, Texts.T("Switch off", "Ausschalten"), () => { _bench.OffFor(_line, item); Draw(); }));
+        if (sortable)
+            buttons.Children.Insert(0, UpFor(item, i));
         var title = Label(name, 15, FontWeight.Medium, "Dim");
         var line = Label(detail, 13, color: "Dim");
         if (off)
@@ -70,25 +72,25 @@ internal sealed partial class MainWindow
         return Column(4, tag, what);
     }
 
+    private Button UpFor<T>(T item, int i) where T : class, IItem => Up(i, () => _bench.MoveUpFor(_line, item));
+
+    private Button Up(int i, Action move)
+    {
+        var button = Button("Up" + i, "↑", () => { move(); Draw(); }).Say(Texts.T("Move up", "Nach oben"));
+        button.IsEnabled = i > 0;
+        return button;
+    }
+
     private StackPanel ItemButtons<T>(T item, Origin origin, int i, string kind, Action? up, Action remove) where T : class, IItem
     {
-        if (_line.Length > 0 && origin == Origin.Changed)
-            return Row(6,
-                Button("UseDefault" + i, Texts.T("Use default", "Wie Standard"), () => { _bench.UseDefault(_line, item); Draw(); }),
-                Button("Off" + i, Texts.T("Switch off", "Ausschalten"), () => { _bench.OffFor(_line, item); Draw(); }));
         var buttons = Row(6);
         if (up is not null)
+            buttons.Children.Add(_line.Length == 0 ? Up(i, up) : UpFor(item, i));
+        if (_line.Length > 0 && origin == Origin.Changed)
         {
-            var button = Button("Up" + i, "↑", () =>
-            {
-                if (_line.Length == 0)
-                    up();
-                else
-                    _bench.MoveUpFor(_line, item);
-                Draw();
-            }).Say(Texts.T("Move up", "Nach oben"));
-            button.IsEnabled = i > 0;
-            buttons.Children.Add(button);
+            buttons.Children.Add(Button("UseDefault" + i, Texts.T("Use default", "Wie Standard"), () => { _bench.UseDefault(_line, item); Draw(); }));
+            buttons.Children.Add(Button("Off" + i, Texts.T("Switch off", "Ausschalten"), () => { _bench.OffFor(_line, item); Draw(); }));
+            return buttons;
         }
         buttons.Children.Add(Button("Remove" + kind + i, Texts.T("Remove", "Entfernen"), () =>
         {

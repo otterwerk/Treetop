@@ -136,6 +136,9 @@ public sealed class WindowTests
         // A release line: one item switched off, one added, shown with where it comes from.
         Click(w, "NavSteps");
         Click(w, "Line1");
+        Click(w, "Up2");
+        Shot(w, "line-order");
+        Click(w, "DefaultOrder");
         Click(w, "Off2");
         Click(w, "AddStep");
         Assert.Contains(Origin.Added, bench.StepsOf(bench.Lines[0]).Select(s => s.Origin));

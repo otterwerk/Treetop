@@ -50,7 +50,7 @@ public sealed class SetupFile
                 ? document.Deserialize<SetupFile>(Json) is { Rules: not null, Steps: not null, Changes: not null, Lines: not null } file
                     && file.Rules.All(r => r is { Folder: not null, Pipeline: not null, Branch: not null, Tag: not null, Artifact: not null })
                     && file.Changes.All(Whole) && file.Steps.All(Whole)
-                    && file.Lines.Values.All(l => l is { Steps: { Own: not null, Off: not null }, Changes: { Own: not null, Off: not null } }
+                    && file.Lines.Values.All(l => l is { Steps: { Own: not null, Off: not null, Order: not null }, Changes: { Own: not null, Off: not null, Order: not null } }
                         && l.Steps.Own.All(Whole) && l.Changes.Own.All(Whole)) ? file : null
                 : null;
         }

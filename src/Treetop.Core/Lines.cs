@@ -16,6 +16,8 @@ public sealed class Differences<T> where T : class, IItem
     public List<T> Own { get; set; } = [];
     /// <summary>The ids of default items this line leaves out.</summary>
     public List<string> Off { get; set; } = [];
+    /// <summary>The ids in this line's own order. Empty while the line follows the order of the default.</summary>
+    public List<string> Order { get; set; } = [];
 }
 
 public sealed class LineSettings
@@ -24,7 +26,7 @@ public sealed class LineSettings
     public Differences<Change> Changes { get; set; } = new();
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool Any => Steps.Own.Count + Steps.Off.Count + Changes.Own.Count + Changes.Off.Count > 0;
+    public bool Any => Steps.Own.Count + Steps.Off.Count + Changes.Own.Count + Changes.Off.Count + Steps.Order.Count + Changes.Order.Count > 0;
 }
 
 public enum Origin { Default, Changed, Added, Off }
@@ -52,6 +54,16 @@ public static class Items
                 result.Add((item, Origin.Default));
         }
         result.AddRange(added.Where(a => !ids.Contains(a.Before)).Select(a => (a, Origin.Added)));
+        return line.Order.Count == 0 ? result : Sorted(result, line.Order);
+    }
+
+    /// <summary>The line's own order. What it doesn't name yet, such as a new default item, follows its neighbour.</summary>
+    private static List<(T Item, Origin Origin)> Sorted<T>(List<(T Item, Origin Origin)> items, List<string> order) where T : class, IItem
+    {
+        var result = order.SelectMany(id => items.Where(x => x.Item.Id == id).Take(1)).ToList();
+        for (var i = 0; i < items.Count; i++)
+            if (!order.Contains(items[i].Item.Id))
+                result.Insert(i == 0 ? 0 : result.FindIndex(x => x.Item.Id == items[i - 1].Item.Id) + 1, items[i]);
         return result;
     }
 }
