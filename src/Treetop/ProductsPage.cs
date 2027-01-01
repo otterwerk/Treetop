@@ -40,7 +40,7 @@ internal sealed partial class MainWindow
                 }));
                 at++;
             }
-            _carved.Children.Add(Carving("AddBranch", Texts.T("+ line", "+ Linie"), Texts.T("Add a release line", "Release-Linie hinzufügen"), () => OpenSetUp("builds")));
+            _carved.Children.Add(Carving("AddBranch", Texts.T("+ branch", "+ Ast"), Texts.T("Add a release line", "Release-Linie hinzufügen"), () => OpenSetUp("builds")));
         }
         else
         {
