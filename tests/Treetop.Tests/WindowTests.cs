@@ -133,6 +133,13 @@ public sealed class WindowTests
         Assert.True(Find<Button>(w, "NavHome").IsVisible);
         Assert.False(Find<Button>(w, "NavHomeSide").IsVisible);
         Shot(w, "title-bar");
+        // What is carved into the trunk says more when pointed at.
+        var carved = Find<Button>(w, "AddProduct");
+        Assert.Equal("Add a product", ToolTip.GetTip(carved));
+        ToolTip.SetIsOpen(carved, true);
+        Dispatcher.UIThread.RunJobs();
+        Shot(w, "carved-hover");
+        ToolTip.SetIsOpen(carved, false);
         Click(w, "NavSetup");
         Assert.Contains("Language", Words(w));
         return Task.CompletedTask;

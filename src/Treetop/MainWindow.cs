@@ -27,8 +27,8 @@ internal sealed partial class MainWindow : Window
     /// <summary>What can still be added, cut into the foot of the trunk above Buildegard.</summary>
     private readonly StackPanel _carved = new()
     {
-        Spacing = 8, Width = 80, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new(Tree.Middle - 40, 0, 0, 180),
+        Spacing = 8, Width = 100, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new(Tree.Middle - 50, 0, 0, 180),
     };
     private readonly ContentControl _page = new();
     private readonly ScrollViewer _scroll;

@@ -40,7 +40,7 @@ internal sealed partial class MainWindow
                 }));
                 at++;
             }
-            _carved.Children.Add(Carving("AddBranch", Texts.T("+ release\nline", "+ Release-\nLinie"), Texts.T("Add a release line", "Release-Linie hinzufügen"), () => OpenSetUp("builds")));
+            _carved.Children.Add(Carving("AddBranch", Texts.T("+ line", "+ Linie"), Texts.T("Add a release line", "Release-Linie hinzufügen"), () => OpenSetUp("builds")));
         }
         else
         {
@@ -56,7 +56,7 @@ internal sealed partial class MainWindow
                 at++;
             }
         }
-        _carved.Children.Add(Carving("AddProduct", Texts.T("+ add a\nproduct", "+ Produkt\ndazu"), Texts.T("Add a product", "Produkt hinzufügen"), () => StartWizard(adding: true)));
+        _carved.Children.Add(Carving("AddProduct", Texts.T("+ product", "+ Produkt"), Texts.T("Add a product", "Produkt hinzufügen"), () => StartWizard(adding: true)));
     }
 
     /// <summary>A branch that grows out of the trunk, with a leaf at its tip that carries the name.</summary>
@@ -93,28 +93,23 @@ internal sealed partial class MainWindow
         return new Panel { Height = high + 6, Children = { wood, leaf } };
     }
 
-    /// <summary>Words cut into the bark: pale wood shows, with a dark edge above it.</summary>
+    /// <summary>A few words carved into the trunk. What they do is said when pointed at.</summary>
     private static Button Carving(string name, string text, string says, Action go)
     {
-        TextBlock Cut(string color, double down) => new()
-        {
-            Text = text, FontSize = 13, LineHeight = 15, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
-            Foreground = Look.Paint(color), RenderTransform = new TranslateTransform(0, down),
-        };
-        var pale = Cut("#E6C9A0", 0);
+        var cut = new Carved(text);
         var carving = Button(name, "", go);
-        carving.Content = new Panel { Children = { Cut("#2A170A", -1.2), pale } };
-        carving.HorizontalAlignment = HorizontalAlignment.Stretch;
-        (carving.Background, carving.BorderThickness, carving.Padding, carving.MinHeight) = (Brushes.Transparent, new(0), new(0, 4), 0);
+        carving.Content = cut;
+        carving.HorizontalAlignment = HorizontalAlignment.Center;
+        (carving.Background, carving.BorderThickness, carving.Padding, carving.MinHeight) = (Brushes.Transparent, new(0), new(0, 1), 0);
         foreach (var key in new[] { "PointerOver", "Pressed" })
         {
             carving.Resources["ButtonBackground" + key] = Brushes.Transparent;
             carving.Resources["ButtonBorderBrush" + key] = Brushes.Transparent;
         }
-        // The cut brightens under the mouse.
-        carving.PointerEntered += (_, _) => pale.Foreground = Look.Paint("#FFF3DF");
-        carving.PointerExited += (_, _) => pale.Foreground = Look.Paint("#E6C9A0");
+        carving.PointerEntered += (_, _) => cut.Fresh = true;
+        carving.PointerExited += (_, _) => cut.Fresh = false;
         ToolTip.SetTip(carving, says);
+        ToolTip.SetPlacement(carving, PlacementMode.Right);
         return carving.Say(says);
     }
 
