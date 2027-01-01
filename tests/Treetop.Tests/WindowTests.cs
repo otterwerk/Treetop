@@ -193,6 +193,40 @@ public sealed class WindowTests
     });
 
     [Fact]
+    public Task Programs_of_the_build_are_put_into_the_order() => On(async (w, bench) =>
+    {
+        var build = bench.Builds.MaxBy(b => b.Run)!;
+        await bench.Download(build);
+        Directory.CreateDirectory(Path.Combine(bench.FolderOf(build), "Bridge"));
+        File.WriteAllText(Path.Combine(bench.FolderOf(build), "Bridge", "Bridge.exe"), "");
+        Click(w, "NavSteps");
+        Assert.Contains("Bridge\\Bridge.exe", Words(w));
+        Click(w, "AddProgram0");
+        Assert.Equal(["Server", "Worker", "Client", "Bridge"], bench.Steps.Select(s => s.Name));
+        Shot(w, "start-order");
+        // With the mouse: the third one's grip, dropped on the first.
+        var grips = w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "⠿").ToList();
+        Point At(Visual v) => v.TranslatePoint(new(v.Bounds.Width / 2, v.Bounds.Height / 2), w)!.Value;
+        w.CaptureRenderedFrame();
+        w.MouseDown(At(grips[2]), MouseButton.Left);
+        w.MouseMove(At(grips[1]), RawInputModifiers.LeftMouseButton);
+        w.MouseMove(At(grips[0]), RawInputModifiers.LeftMouseButton);
+        w.MouseUp(At(grips[0]), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Client", "Server", "Worker", "Bridge"], bench.Steps.Select(s => s.Name));
+        w.Place("step:" + bench.Steps[0].Id, 2);
+        // Dropped on another one, it takes that place, from below and from above.
+        w.Place("step:" + bench.Steps[3].Id, 1);
+        Assert.Equal(["Server", "Bridge", "Worker", "Client"], bench.Steps.Select(s => s.Name));
+        w.Place("step:" + bench.Steps[0].Id, 2);
+        Assert.Equal(["Bridge", "Worker", "Server", "Client"], bench.Steps.Select(s => s.Name));
+        Click(w, "Line1");
+        w.Place("step:" + bench.Steps[3].Id, 0);
+        Assert.Equal("Client", bench.StepsOf(bench.Lines[0])[0].Item.Name);
+        Assert.Equal("Bridge", bench.Steps[0].Name);
+    });
+
+    [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
     {
         Click(w, "NavChanges");
