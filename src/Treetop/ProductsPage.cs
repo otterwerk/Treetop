@@ -40,7 +40,7 @@ internal sealed partial class MainWindow
                 }));
                 at++;
             }
-            _carved.Children.Add(Carving("AddBranch", Texts.T("+ branch", "+ Ast"), Texts.T("Add a release line", "Release-Linie hinzufügen"), () => OpenSetUp("builds")));
+            _carved.Children.Add(Carving("AddBranch", Texts.T("+ branch", "+ Ast"), Texts.T("Add a branch", "Ast hinzufügen"), () => OpenSetUp("builds")));
         }
         else
         {
@@ -146,7 +146,7 @@ internal sealed partial class MainWindow
         var names = bench.Steps.Select(s => s.Name).Where(n => n.Length > 0).ToList();
         page.Children.Add(Section("builds", Texts.T("Where builds come from", "Woher die Builds kommen"),
             bench.Source is null ? Texts.T("Not connected", "Nicht verbunden")
-                : lines.Count == 0 ? Texts.T("No release line yet", "Noch keine Release-Linie") : string.Join(", ", lines),
+                : lines.Count == 0 ? Texts.T("No branch yet", "Noch kein Ast") : string.Join(", ", lines),
             () => Column(10, Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), Suggest("Project", product.Project, v => product.Project = v.Trim(), 300, () => OfferProjects(product))), Azure(), Rules())));
         page.Children.Add(Section("before", Texts.T("Before each start", "Vor jedem Start"),
             changes == 0 ? Texts.T("Nothing is changed", "Nichts wird geändert") : changes == 1 ? Texts.T("1 change", "1 Änderung") : Texts.T($"{changes} changes", $"{changes} Änderungen"),

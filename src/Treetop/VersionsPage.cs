@@ -44,7 +44,7 @@ internal sealed partial class MainWindow
         if (bench.Source is null)
             page.Children.Add(Empty(Texts.T("Connect to Azure DevOps to get your builds.", "Verbinde Azure DevOps, um deine Builds zu bekommen."), "builds", Texts.T("Connect", "Verbinden")));
         else if (bench.Rules.Count == 0)
-            page.Children.Add(Empty(Texts.T("Say which pipeline runs you want.", "Sag, welche Pipeline-Läufe du willst."), "builds", Texts.T("Add a release line", "Release-Linie anlegen")));
+            page.Children.Add(Empty(Texts.T("Say which pipeline runs you want.", "Sag, welche Pipeline-Läufe du willst."), "builds", Texts.T("Add a branch", "Ast anlegen")));
         if (bench.Running is { } running)
             page.Children.Add(Now(bench, running));
         // Release lines in the order of their rules, the newest run first.

@@ -12,8 +12,8 @@ internal sealed partial class MainWindow
 {
     private StackPanel Rules()
     {
-        var page = Column(10, Label(Texts.T("Each release line downloads new pipeline runs that match it on its own. Builds you download yourself stay until you delete them.",
-            "Jede Release-Linie lädt neue Pipeline-Läufe, die zu ihr passen, von selbst. Selbst geladene Builds bleiben, bis du sie löschst."), 14, color: "Dim"));
+        var page = Column(10, Label(Texts.T("Each branch of your tree is a release of your product. It downloads new pipeline runs that match it on its own. Builds you download yourself stay until you delete them.",
+            "Jeder Ast deines Baums ist ein Stand deines Produkts. Er lädt neue Pipeline-Läufe, die zu ihm passen, von selbst. Selbst geladene Builds bleiben, bis du sie löschst."), 14, color: "Dim"));
         var at = 0;
         foreach (var rule in _bench.Rules)
         {
@@ -29,16 +29,16 @@ internal sealed partial class MainWindow
             var fields = new WrapPanel { ItemSpacing = 10, LineSpacing = 8 };
             fields.Children.AddRange(
             [
-                Field(Texts.T("Release line", "Release-Linie"), Input("Folder" + i, rule.Folder, v => rule.Folder = v, 90)),
+                Field(Texts.T("Branch on the tree", "Ast am Baum"), Input("Folder" + i, rule.Folder, v => rule.Folder = v, 90)),
                 Field("Pipeline", Suggest("Pipeline" + i, rule.Pipeline, v => rule.Pipeline = v, 170, Offer("pipelines", "", (s, stop) => s.Pipelines(stop)), onlyListed: true)),
-                Field("Branch", Suggest("Branch" + i, rule.Branch, v => rule.Branch = v, 140, () => Offer("branches", rule.Pipeline, (s, stop) => s.Branches(rule.Pipeline, stop))())),
+                Field("Git branch", Suggest("Branch" + i, rule.Branch, v => rule.Branch = v, 140, () => Offer("branches", rule.Pipeline, (s, stop) => s.Branches(rule.Pipeline, stop))())),
                 Field(Texts.T("Run tag", "Tag des Laufs"), Suggest("Tag" + i, rule.Tag, v => rule.Tag = v, 110, () => Offer("tags", rule.Pipeline, (s, stop) => s.Tags(rule.Pipeline, stop))())),
                 Field(Texts.T("Artifact", "Artefakt"), Suggest("Artifact" + i, rule.Artifact, v => rule.Artifact = v, 110, () => Offer("artifacts", rule.Pipeline, (s, stop) => s.Artifacts(rule.Pipeline, stop))())),
                 Field(Texts.T("Keep newest", "Neueste behalten"), keep),
             ]);
             page.Children.Add(Card(Column(10, fields, bottom)));
         }
-        page.Children.Add(Left(Button("AddRule", Texts.T("Add release line", "Release-Linie hinzufügen"), () => { _bench.Add(new Rule()); Draw(); })));
+        page.Children.Add(Left(Button("AddRule", Texts.T("Add a branch", "Ast hinzufügen"), () => { _bench.Add(new Rule()); Draw(); })));
         return page;
     }
 
