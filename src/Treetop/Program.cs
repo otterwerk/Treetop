@@ -21,8 +21,8 @@ internal static class Program
     {
         if (Processes.Helper(args))
             return 0;
-        if (args is ["--apply", var changes])
-            return Changes.ApplyPacked(changes);
+        if (args is ["--admin", var channel, var parent] && int.TryParse(parent, out var asked) && OperatingSystem.IsWindows())
+            return Admin.RunHelper(channel, asked, new Processes(Environment.ProcessPath!));
         // Started by the installer: on its own, because the installer waits for this process to end.
         if (args.Contains("--installed"))
         {

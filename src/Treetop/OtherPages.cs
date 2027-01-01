@@ -82,7 +82,7 @@ internal sealed partial class MainWindow
             var wait = Choice("Wait" + i, [Texts.T("Do not wait", "Nicht warten"), Texts.T("Wait seconds", "Sekunden warten"), Texts.T("Wait for port", "Auf Port warten")],
                 (int)step.Wait, v => { step.Wait = (Wait)v; Number(); _bench.Edited(); }, 160);
             Number();
-            var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator (Windows asks at start and stop)", "Als Administrator (Windows fragt bei Start und Ende)"), IsChecked = step.AsAdmin };
+            var admin = new CheckBox { Name = "Admin" + i, Content = Texts.T("As administrator (Windows asks once while Treetop runs)", "Als Administrator (Windows fragt einmal, solange Treetop läuft)"), IsChecked = step.AsAdmin };
             admin.IsCheckedChanged += (_, _) => { step.AsAdmin = admin.IsChecked == true; _bench.Edited(); };
             var buttons = ItemButtons(step, origin, i, "Step", () => _bench.MoveUp(step), () => _bench.Remove(step));
             var bottom = new DockPanel();

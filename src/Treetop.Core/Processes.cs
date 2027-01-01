@@ -23,19 +23,22 @@ public interface IProcesses
     /// <summary>Asks it to end: Ctrl+C in a command line, closing a window. <paramref name="hard"/> just ends it.</summary>
     Task Stop(Started program, bool hard);
     Task<bool> PortOpen(int port);
-    /// <summary>Makes the changes as administrator. Windows asks first.</summary>
+    /// <summary>Makes the changes as administrator. Windows asks first, once while Treetop runs.</summary>
     Task ApplyAsAdmin(IReadOnlyList<Change> changes);
 }
 
 /// <param name="helper">Treetop's own exe. It is started once more for what needs a process of its own.</param>
 public sealed partial class Processes(string helper) : IProcesses
 {
+    /// <summary>The second Treetop that runs as administrator, for what needs one.</summary>
+    private readonly Admin _admin = new(Admin.Launch(helper));
+
     public Started Start(Step step, string path)
     {
         // Through the shell, so a command line program gets a window of its own.
         var info = new ProcessStartInfo(path, step.Arguments) { UseShellExecute = OperatingSystem.IsWindows(), WorkingDirectory = Path.GetDirectoryName(path) };
-        if (step.AsAdmin && OperatingSystem.IsWindows())
-            info.Verb = "runas";
+        if (step.AsAdmin && OperatingSystem.IsWindows() && !Environment.IsPrivilegedProcess)
+            return _admin.Start(step, path);
         using var process = System.Diagnostics.Process.Start(info) ?? throw new IOException(Texts.T($"{step.Name} didn't start.", $"{step.Name} ist nicht gestartet."));
         string name;
         try { name = process.ProcessName; }
@@ -65,24 +68,20 @@ public sealed partial class Processes(string helper) : IProcesses
             catch (ArgumentException) { }
             return;
         }
+        // A program of an administrator only listens to an administrator.
+        if (program.AsAdmin && !Environment.IsPrivilegedProcess)
+        {
+            await _admin.Stop(program, hard);
+            return;
+        }
         var what = hard ? "--end" : program.Shows == Shows.CommandLine ? "--ctrl-c" : "--close";
         var info = new ProcessStartInfo(helper, $"{what} {program.Id}") { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden };
-        // A program of an administrator only listens to an administrator.
-        if (program.AsAdmin)
-            info.Verb = "runas";
         using var started = System.Diagnostics.Process.Start(info);
         if (started is not null)
             await started.WaitForExitAsync();
     }
 
-    public async Task ApplyAsAdmin(IReadOnlyList<Change> changes)
-    {
-        var info = new ProcessStartInfo(helper, "--apply " + Changes.Pack(changes)) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-        using var process = System.Diagnostics.Process.Start(info) ?? throw new IOException("Treetop didn't start.");
-        await process.WaitForExitAsync();
-        if (process.ExitCode != 0)
-            throw new IOException(Texts.T("Some changes failed, also as administrator.", "Einige Änderungen sind auch als Administrator fehlgeschlagen."));
-    }
+    public Task ApplyAsAdmin(IReadOnlyList<Change> changes) => _admin.ApplyAsAdmin(changes);
 
     public async Task<bool> PortOpen(int port)
     {
