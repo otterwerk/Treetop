@@ -53,6 +53,8 @@ internal sealed partial class MainWindow : Window
         // The crown is the title bar: the kit's bar stays underneath and keeps dragging and double clicks.
         var (bar, inside) = TitleBar.Add(this, whole, new Panel());
         inside.Paint(Panel.BackgroundProperty, "Page");
+        // A bar with nothing painted is not there for the mouse, and Windows then can't drag the window by it.
+        bar.Background = Brushes.Transparent;
         var crown = Tree.Crown();
         Content = null;
         Content = new Panel { Children = { inside, crown } };

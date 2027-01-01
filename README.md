@@ -33,6 +33,7 @@ and rakes when all is quiet.
 - Asks for administrator rights once while it runs, for the programs and changes that need them.
 - Unpacks zips in zips, and before each start sets values in JSON files, replaces text in files such as those in ProgramData, sets registry values, copies your own files over the build or runs your script.
 - Shares its rules and start order with colleagues in a setup file.
+- Stays by the clock when you close the window. You can switch the tray icon off.
 
 ## Set it up
 

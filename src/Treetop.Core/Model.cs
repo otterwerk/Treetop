@@ -60,6 +60,8 @@ public sealed class Setup
     public Language Language { get; set; }
     /// <summary>A folder that always leads to the version that was started, or empty.</summary>
     public string FixedFolder { get; set; } = "";
+    /// <summary>An icon by the clock. With it, closing the window leaves Treetop running there.</summary>
+    public bool Tray { get; set; } = true;
     public List<Rule> Rules { get; set; } = [];
     public List<Step> Steps { get; set; } = [];
     public List<Change> Changes { get; set; } = [];

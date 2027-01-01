@@ -1,3 +1,4 @@
+using Avalonia.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -107,6 +108,20 @@ public sealed class WindowTests
         Assert.Contains("4.2.7", Words(w));
         return Task.CompletedTask;
     }, connected: false);
+
+    [Fact]
+    public Task The_title_bar_can_be_taken_hold_of() => On((w, _) =>
+    {
+        var bar = Find<Border>(w, "TitleBar");
+        // Headless has no window decorations, so the bar is shown by hand.
+        bar.ClearValue(Visual.IsVisibleProperty);
+        bar.IsVisible = true;
+        Dispatcher.UIThread.RunJobs();
+        w.CaptureRenderedFrame(); // hit testing asks what was last drawn
+        var middle = bar.TranslatePoint(new(bar.Bounds.Width / 2, bar.Bounds.Height / 2), w)!.Value;
+        Assert.Same(bar, w.InputHitTest(middle));
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
