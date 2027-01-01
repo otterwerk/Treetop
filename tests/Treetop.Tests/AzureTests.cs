@@ -19,7 +19,7 @@ internal sealed class FakeAzure : HttpMessageHandler
         if (uri.Host == "elsewhere.blob.core.windows.net")
             return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(Zip("drop/Server/Server.exe", "drop/readme.txt")) });
         var path = uri.AbsolutePath;
-        if (path.EndsWith("/_apis/build/definitions"))
+        if (path.EndsWith("/_apis/build/definitions") || path.EndsWith("/_apis/projects"))
             return Json("""{"value":[{"id":7,"name":"product ci"}]}""");
         if (path.EndsWith("/_apis/build/builds"))
             return Json("""{"value":[{"id":12,"buildNumber":"4.2.7"},{"id":11,"buildNumber":"4.2.6"}]}""");
@@ -68,6 +68,16 @@ public class AzureTests
         Assert.StartsWith("https://dev.azure.com/contoso/My%20Product/_apis/build/builds?definitions=7&", asked);
         Assert.Contains("branchName=refs%2Fheads%2Frelease%2F4.2", asked);
         Assert.Contains("tagFilters=ok", asked);
+    }
+
+    [Fact]
+    public async Task The_lists_to_pick_from()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        Assert.Equal(["product ci"], await Client().Pipelines(stop));
+        Assert.Equal(["drop"], await Client().Artifacts("product ci", stop));
+        Assert.Equal(["product ci"], await AzureClient.Projects(new HttpClient(_azure), "contoso", "secret", stop));
+        Assert.Equal("https://dev.azure.com/contoso/_apis/projects?$top=500&api-version=7.1", _azure.Asked[^1].Uri.AbsoluteUri);
     }
 
     [Fact]

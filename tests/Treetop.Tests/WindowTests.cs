@@ -141,6 +141,29 @@ public sealed class WindowTests
     });
 
     [Fact]
+    public Task A_rule_offers_what_the_pipelines_have() => On(async (w, bench) =>
+    {
+        Click(w, "NavRules");
+        var branch = Find<AutoCompleteBox>(w, "Branch0");
+        branch.GetVisualDescendants().OfType<TextBox>().First().Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(branch.IsDropDownOpen);
+        Assert.Equal(3, branch.ItemsSource!.Cast<string>().Count());
+        Shot(w, "branch-list");
+        branch.Text = "my/own";
+        Assert.Equal("my/own", bench.Rules[0].Branch);
+        // A pipeline has to be one of the list.
+        var pipeline = Find<AutoCompleteBox>(w, "Pipeline0");
+        pipeline.GetVisualDescendants().OfType<TextBox>().First().Focus();
+        Dispatcher.UIThread.RunJobs();
+        pipeline.Text = "Nonsense";
+        Assert.Equal("Product CI", bench.Rules[0].Pipeline);
+        pipeline.Text = "Product Nightly";
+        Assert.Equal("Product Nightly", bench.Rules[0].Pipeline);
+        await Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Every_page_opens_in_both_languages() => On((w, bench) =>
     {
         Click(w, "NavChanges");

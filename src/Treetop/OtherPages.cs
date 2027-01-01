@@ -31,10 +31,10 @@ internal sealed partial class MainWindow
             fields.Children.AddRange(
             [
                 Field(Texts.T("Folder name", "Ordnername"), Input("Folder" + i, rule.Folder, v => rule.Folder = v, 90)),
-                Field("Pipeline", Input("Pipeline" + i, rule.Pipeline, v => rule.Pipeline = v, 170)),
-                Field("Branch", Input("Branch" + i, rule.Branch, v => rule.Branch = v, 140)),
-                Field(Texts.T("Run tag", "Tag des Laufs"), Input("Tag" + i, rule.Tag, v => rule.Tag = v, 80)),
-                Field(Texts.T("Artifact", "Artefakt"), Input("Artifact" + i, rule.Artifact, v => rule.Artifact = v, 90)),
+                Field("Pipeline", Suggest("Pipeline" + i, rule.Pipeline, v => rule.Pipeline = v, 170, Offer("pipelines", "", (s, stop) => s.Pipelines(stop)), onlyListed: true)),
+                Field("Branch", Suggest("Branch" + i, rule.Branch, v => rule.Branch = v, 140, () => Offer("branches", rule.Pipeline, (s, stop) => s.Branches(rule.Pipeline, stop))())),
+                Field(Texts.T("Run tag", "Tag des Laufs"), Suggest("Tag" + i, rule.Tag, v => rule.Tag = v, 110, () => Offer("tags", rule.Pipeline, (s, stop) => s.Tags(rule.Pipeline, stop))())),
+                Field(Texts.T("Artifact", "Artefakt"), Suggest("Artifact" + i, rule.Artifact, v => rule.Artifact = v, 110, () => Offer("artifacts", rule.Pipeline, (s, stop) => s.Artifacts(rule.Pipeline, stop))())),
                 Field(Texts.T("Keep newest", "Neueste behalten"), keep),
             ]);
             page.Children.Add(Card(Column(10, fields, bottom)));

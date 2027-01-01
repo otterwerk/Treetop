@@ -8,6 +8,15 @@ public interface IBuildSource
 
     /// <summary>Downloads the rule's artifact of one run into <paramref name="folder"/>.</summary>
     Task Fetch(int run, Rule rule, string folder, IProgress<int> percent, CancellationToken stop);
+
+    /// <summary>The names of the pipelines, to pick from.</summary>
+    Task<IReadOnlyList<string>> Pipelines(CancellationToken stop) => None;
+    /// <summary>The branches, run tags and artifacts of a pipeline's newest runs.</summary>
+    Task<IReadOnlyList<string>> Branches(string pipeline, CancellationToken stop) => None;
+    Task<IReadOnlyList<string>> Tags(string pipeline, CancellationToken stop) => None;
+    Task<IReadOnlyList<string>> Artifacts(string pipeline, CancellationToken stop) => None;
+
+    private static Task<IReadOnlyList<string>> None => Task.FromResult<IReadOnlyList<string>>([]);
 }
 
 /// <summary>The folders of the builds. Treetop only ever deletes folders it made itself.</summary>
