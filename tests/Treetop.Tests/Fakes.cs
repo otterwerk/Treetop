@@ -13,6 +13,9 @@ internal sealed class FakeSource : IBuildSource
 
     public Exception? Breaks { get; set; }
 
+    public Task<IReadOnlyList<string>> Pipelines(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>(["Product CI", "Product Nightly", "Product Release"]);
+    public Task<IReadOnlyList<string>> Branches(string pipeline, CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>(["main", "release/4.2", "release/4.3"]);
+
     public Task<IReadOnlyList<(int Run, string Name)>> Find(Rule rule, CancellationToken stop) =>
         Task.FromResult<IReadOnlyList<(int, string)>>(Runs.TryGetValue(rule.Folder, out var runs) ? [.. runs.Take(rule.Keep)] : []);
 
@@ -36,6 +39,7 @@ internal sealed class FakeAccess(IBuildSource source) : IAccess
     public string? Read(SavedToken token) => Tokens.GetValueOrDefault(token);
     public bool Save(SavedToken token, string secret) { Tokens[token] = secret; return true; }
     public void Forget(SavedToken token) => Tokens.Remove(token);
+    public Task<IReadOnlyList<string>> Projects(string organization, string secret) => Task.FromResult<IReadOnlyList<string>>(["Shop", "Till"]);
     public Task<IBuildSource> Connect(string organization, string project, string secret) =>
         secret == "wrong" ? throw new AzureException("The token doesn't work.") : Task.FromResult(source);
 }

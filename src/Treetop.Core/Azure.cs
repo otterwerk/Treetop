@@ -100,13 +100,15 @@ public sealed partial class AzureClient : IBuildSource
         throw new AzureException(Texts.T("Azure DevOps keeps redirecting.", "Azure DevOps leitet immer weiter."));
     }
 
-    private async Task<IReadOnlyList<JsonNode>> Ask(string path, CancellationToken stop)
+    private Task<IReadOnlyList<JsonNode>> Ask(string path, CancellationToken stop) => AskAt(new(_root + path), stop);
+
+    private async Task<IReadOnlyList<JsonNode>> AskAt(Uri address, CancellationToken stop)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
         try
         {
-            using var response = await Get(new(_root + path), limit.Token).ConfigureAwait(false);
+            using var response = await Get(address, limit.Token).ConfigureAwait(false);
             var answer = JsonNode.Parse(await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false));
             return (answer?["value"] as JsonArray)?.OfType<JsonNode>().ToList() ?? [];
         }
@@ -127,6 +129,43 @@ public sealed partial class AzureClient : IBuildSource
 
     /// <summary>Asks for something small, to see that the token works.</summary>
     public Task Check(CancellationToken stop) => Ask($"definitions?$top=1&{Version}", stop);
+
+    /// <summary>The projects of an organization. A token may be too narrow for this list.</summary>
+    public static async Task<IReadOnlyList<string>> Projects(HttpClient http, string organization, string token, CancellationToken stop)
+    {
+        var client = new AzureClient(http, organization, "any", token);
+        var projects = await client.AskAt(new($"https://dev.azure.com/{organization}/_apis/projects?$top=500&{Version}"), stop).ConfigureAwait(false);
+        return Names(projects.Select(p => p["name"]?.ToString()));
+    }
+
+    private static IReadOnlyList<string> Names(IEnumerable<string?> names) =>
+        [.. names.OfType<string>().Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+
+    public async Task<IReadOnlyList<string>> Pipelines(CancellationToken stop) =>
+        Names((await Ask($"definitions?$top=1000&{Version}", stop).ConfigureAwait(false)).Select(d => d["name"]?.ToString()));
+
+    private async Task<IReadOnlyList<JsonNode>> Newest(string pipeline, string filter, CancellationToken stop)
+    {
+        var pipelines = await Ask($"definitions?name={Uri.EscapeDataString(pipeline.Trim())}&{Version}", stop).ConfigureAwait(false);
+        return pipelines.Count == 0 ? []
+            : await Ask($"builds?definitions={(int)pipelines[0]["id"]!}&queryOrder=finishTimeDescending&{filter}&{Version}", stop).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<string>> Branches(string pipeline, CancellationToken stop) =>
+        Names((await Newest(pipeline, "$top=200", stop).ConfigureAwait(false))
+            .Select(r => r["sourceBranch"]?.ToString())
+            .Select(b => b?.StartsWith("refs/heads/") == true ? b["refs/heads/".Length..] : b));
+
+    public async Task<IReadOnlyList<string>> Tags(string pipeline, CancellationToken stop) =>
+        Names((await Newest(pipeline, "$top=200", stop).ConfigureAwait(false))
+            .SelectMany(r => r["tags"] as JsonArray ?? []).Select(t => t?.ToString()));
+
+    public async Task<IReadOnlyList<string>> Artifacts(string pipeline, CancellationToken stop)
+    {
+        var runs = await Newest(pipeline, "statusFilter=completed&resultFilter=succeeded&$top=1", stop).ConfigureAwait(false);
+        return runs.Count == 0 ? []
+            : Names((await Ask($"builds/{(int)runs[0]["id"]!}/artifacts?{Version}", stop).ConfigureAwait(false)).Select(a => a["name"]?.ToString()));
+    }
 
     public async Task<IReadOnlyList<(int Run, string Name)>> Find(Rule rule, CancellationToken stop)
     {

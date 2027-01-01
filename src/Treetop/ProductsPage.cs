@@ -59,7 +59,7 @@ internal sealed partial class MainWindow
         var product = bench.Product;
         var card = Column(10,
             Field(Texts.T("Name", "Name"), Input("Name" + i, product.Name, v => { product.Name = v; _grove.Edited(); }, 300)),
-            Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), Input("Project" + i, product.Project, v => { product.Project = v.Trim(); _grove.Edited(); }, 300)));
+            Field(Texts.T("Azure DevOps project", "Azure-DevOps-Projekt"), Suggest("Project" + i, product.Project, v => product.Project = v.Trim(), 300, () => OfferProjects(product))));
         if (benches.Count > 1)
         {
             var others = Column(2, Label(Texts.T($"Can {product.Name} run at the same time as these?", $"Darf {product.Name} gleichzeitig mit diesen laufen?"), 14));
