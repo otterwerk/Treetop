@@ -130,6 +130,8 @@ public sealed class WindowTests
         // With the bar there, Treetop's settings are in it.
         Assert.True(Find<Button>(w, "NavSetup").IsVisible);
         Assert.False(Find<Button>(w, "NavSetupSide").IsVisible);
+        Assert.True(Find<Button>(w, "NavHome").IsVisible);
+        Assert.False(Find<Button>(w, "NavHomeSide").IsVisible);
         Shot(w, "title-bar");
         Click(w, "NavSetup");
         Assert.Contains("Language", Words(w));

@@ -3,6 +3,8 @@ using Avalonia.Threading;
 using Avalonia.Controls.Primitives;
 using OtterKit;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Path = Avalonia.Controls.Shapes.Path;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -29,6 +31,8 @@ internal sealed partial class MainWindow : Window
     private string _filter = "";
     /// <summary>The way to Treetop's own settings: in the title bar, or under the tree where there is none.</summary>
     private readonly Button _appTop, _appSide;
+    /// <summary>The name, which leads home: in the crown, or above the branches where there is no title bar.</summary>
+    private readonly Button _homeTop, _homeSide;
     private readonly Updates? _updates;
     /// <summary>The build whose Delete was pressed and waits for a yes.</summary>
     private Build? _deleting;
@@ -51,7 +55,7 @@ internal sealed partial class MainWindow : Window
             side.Children.Add(news);
         }
         _appSide = AppButton("NavSetupSide");
-        _appSide.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _appSide.HorizontalAlignment = HorizontalAlignment.Left;
         DockPanel.SetDock(_appSide, Dock.Bottom);
         side.Children.Add(_appSide);
         DockPanel.SetDock(_otter, Dock.Bottom);
@@ -59,6 +63,10 @@ internal sealed partial class MainWindow : Window
         side.Children.Add(new ScrollViewer { Content = _nav, VerticalAlignment = VerticalAlignment.Top, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         _appTop = AppButton("NavSetup");
         (_appTop.HorizontalAlignment, _appTop.VerticalAlignment) = (HorizontalAlignment.Right, VerticalAlignment.Top);
+        _homeTop = HomeButton("NavHome", 19);
+        (_homeTop.HorizontalAlignment, _homeTop.VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
+        _homeSide = HomeButton("NavHomeSide", 16);
+        _homeSide.HorizontalAlignment = HorizontalAlignment.Left;
         _trunk = Tree.Trunk();
         var nav = new Border { Child = new Panel { Children = { _trunk, side } } }.Paint(Border.BackgroundProperty, "Nav");
 
@@ -83,8 +91,12 @@ internal sealed partial class MainWindow : Window
                 Place();
         };
         Place();
-        void Place() => _appTop.Margin = new(0, inside.Margin.Top + 4, inside.Margin.Right + 150, 0);
-        Content = new Panel { Children = { inside, crown, plain, _appTop } };
+        void Place()
+        {
+            _appTop.Margin = new(0, inside.Margin.Top + 4, inside.Margin.Right + 150, 0);
+            _homeTop.Margin = new(inside.Margin.Left + 12, inside.Margin.Top + 7, 0, 0);
+        }
+        Content = new Panel { Children = { inside, crown, plain, _homeTop, _appTop } };
         (_crown, _plainName) = (crown, plain);
         // Where the desktop draws its own title bar there is no crown, and the menu starts at the top.
         _bar = bar;
@@ -136,6 +148,9 @@ internal sealed partial class MainWindow : Window
         _plainName.IsVisible = _bar.IsVisible && !grown;
         _appTop.IsVisible = _bar.IsVisible && _wizard is null;
         _appSide.IsVisible = !_bar.IsVisible && _wizard is null;
+        _homeTop.IsVisible = _crown.IsVisible;
+        _homeTop.IsHitTestVisible = _wizard is null;
+        _homeSide.IsVisible = !_bar.IsVisible;
     }
 
     private void Redraw()
@@ -185,13 +200,61 @@ internal sealed partial class MainWindow : Window
         _page.Content = content;
     }
 
+    /// <summary>The cogwheel that leads to Treetop's own settings.</summary>
     private Button AppButton(string name)
     {
-        var button = Button(name, Texts.T("Treetop settings", "Treetop-Einstellungen"), () => Show(Page.Setup));
-        (button.FontSize, button.MinHeight, button.Background) = (13, 30, Brushes.Transparent);
-        button.Foreground = Look.Paint("#F4F9F1");
-        button.BorderBrush = Look.Paint("#55FFFFFF");
-        return button;
+        var words = Texts.T("Treetop settings", "Treetop-Einstellungen");
+        var button = Button(name, "", () => Show(Page.Setup));
+        button.Content = new Path { Data = Cog, Width = 17, Height = 17, Stretch = Stretch.Uniform, Fill = Look.Paint("#F4F9F1") };
+        (button.MinHeight, button.Width, button.Height, button.Padding) = (0, 34, 30, default);
+        OnTheCrown(button);
+        ToolTip.SetTip(button, words);
+        return button.Say(words);
+    }
+
+    private Button HomeButton(string name, double size)
+    {
+        var button = Button(name, "", GoHome);
+        button.Content = new TextBlock { Text = "Treetop", FontFamily = Look.Head, FontSize = size, FontWeight = FontWeight.Bold, Foreground = Look.Paint("#F4F9F1") };
+        (button.MinHeight, button.Padding) = (0, new(10, 3));
+        OnTheCrown(button);
+        var words = Texts.T("Home", "Start");
+        ToolTip.SetTip(button, words);
+        return button.Say($"Treetop, {words}");
+    }
+
+    /// <summary>White on green: no face of its own, and only a light one under the mouse.</summary>
+    private static void OnTheCrown(Button button)
+    {
+        (button.Background, button.BorderThickness) = (Brushes.Transparent, new(0));
+        foreach (var (key, color) in new[] { ("PointerOver", "#26FFFFFF"), ("Pressed", "#40FFFFFF") })
+        {
+            button.Resources["ButtonBackground" + key] = Look.Paint(color);
+            button.Resources["ButtonBorderBrush" + key] = Brushes.Transparent;
+        }
+    }
+
+    private void GoHome()
+    {
+        _filter = "";
+        Show(_grove.Benches.Count == 1 ? Page.Versions : Page.Home);
+    }
+
+    /// <summary>Eight teeth around a ring.</summary>
+    private static readonly Geometry Cog = MakeCog();
+
+    private static Geometry MakeCog()
+    {
+        var path = new System.Text.StringBuilder("F0 ");
+        for (var i = 0; i < 32; i++)
+        {
+            // Two points out and two points in for each tooth.
+            var radius = i % 4 < 2 ? 12.0 : 9.0;
+            var angle = (i + (i % 2 == 0 ? .2 : -.2)) * Math.PI / 16;
+            path.Append(FormattableString.Invariant($"{(i == 0 ? 'M' : 'L')}{12 + radius * Math.Cos(angle):0.##} {12 + radius * Math.Sin(angle):0.##} "));
+        }
+        path.Append("Z M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z");
+        return Geometry.Parse(path.ToString());
     }
 
     /// <summary>The heading of a page, one line under it and what stands on the right.</summary>

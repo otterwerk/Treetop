@@ -78,13 +78,10 @@ internal static class Tree
         var (dark, light) = (Part("Leaf"), Part("LeafLit"));
         dark.Name = "Crown";
         light.Data = Geometry.Parse("M0 0L300 0C300 26 270 42 240 36C232 58 196 66 170 54C150 74 108 74 90 56C66 70 30 66 20 48C12 52 4 52 0 50Z");
-        var name = new TextBlock { Text = "Treetop", FontFamily = Head, FontSize = 19, FontWeight = FontWeight.Bold, Foreground = Look.Paint("#F4F9F1") };
-        Canvas.SetLeft(name, 22);
-        Canvas.SetTop(name, 12);
         var crown = new Canvas
         {
             Height = 96, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-            Children = { dark, light, name },
+            Children = { dark, light },
         };
         crown.SizeChanged += (_, e) => dark.Data = Geometry.Parse(Band(e.NewSize.Width));
         return crown;
