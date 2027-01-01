@@ -5,8 +5,8 @@ using Avalonia.Media;
 namespace Treetop;
 
 /// <summary>
-/// Words etched into bark with a small knife. Every stroke is one or two straight slashes, pointed where the blade goes
-/// in and out, never quite where a ruler would put them. Only the capitals the two carvings need, in English and German.
+/// Words etched into bark with a small knife. Every stroke is a clean straight cut, pointed where the blade goes in and
+/// out. Only the capitals the two carvings need, in English and German.
 /// </summary>
 internal sealed class Carved : Control
 {
@@ -31,7 +31,7 @@ internal sealed class Carved : Control
         ['U'] = (5.5, [0, 0, .2, 7.6, .1, 7.4, 2.6, 10, 2.4, 10, 5, 8, 5, 8.4, 5.5, 0]),
     };
 
-    private static readonly IBrush Lip = Look.Paint("#B4835A"), Edge = Look.Paint("#2B1809"), Wood = Look.Paint("#EBCB9C"), Bright = Look.Paint("#FFF0D4");
+    private static readonly IBrush Lip = Look.Paint("#B4835A"), Edge = Look.Paint("#3B2513"), Wood = Look.Paint("#E4C193"), Bright = Look.Paint("#FFF0D4");
 
     private readonly string _words;
     private readonly Geometry _cuts;
@@ -61,43 +61,37 @@ internal sealed class Carved : Control
         var geometry = new StreamGeometry();
         using var path = geometry.Open();
         path.SetFillRule(FillRule.NonZero);
-        var (x, count) = (0d, 0);
+        var x = 0d;
         foreach (var letter in words)
         {
             if (Letters.TryGetValue(letter, out var found))
             {
                 var s = found.Slashes;
                 for (var i = 0; i < s.Length; i += 4)
-                {
-                    var from = new Point(x + s[i], s[i + 1]) * Size;
-                    var to = new Point(x + s[i + 2], s[i + 3]) * Size;
-                    // A deep slash, and beside it a thin one where the blade caught.
-                    Slash(from, to, 1.9, ++count);
-                    Slash(from + new Point(.8, .3), to + new Point(.2, -.5), .8, ++count * 7);
-                }
+                    Slash(new Point(x + s[i], s[i + 1]) * Size, new Point(x + s[i + 2], s[i + 3]) * Size);
             }
             x += Wide(letter) + Gap;
         }
         return geometry;
 
-        // A sliver from one point to the other: pointed ends that run a little too far, widest off the middle.
-        void Slash(Point from, Point to, double wide, int seed)
+        // One clean cut from one point to the other, narrowing to where the blade goes in and out.
+        void Slash(Point from, Point to)
         {
+            const double Half = .85, Past = .6;
             var along = to - from;
             var length = Math.Sqrt(along.X * along.X + along.Y * along.Y);
             if (length < .1)
                 return;
             var unit = along / length;
-            var across = new Point(-unit.Y, unit.X);
-            double Wobble(int n) => (seed * n % 11 - 5) / 10.0;
-            var start = from - unit * (1 + Wobble(3));
-            var end = to + unit * (1 + Wobble(5));
-            var belly = .35 + Wobble(7) * .3;
-            var middle = start + (end - start) * belly;
+            var across = new Point(-unit.Y, unit.X) * Half;
+            var (start, end) = (from - unit * Past, to + unit * Past);
+            var (inner, outer) = (start + (end - start) * .25, start + (end - start) * .75);
             path.BeginFigure(start, true);
-            path.LineTo(middle + across * (wide / 2 + Wobble(2) * .4));
+            path.LineTo(inner + across);
+            path.LineTo(outer + across);
             path.LineTo(end);
-            path.LineTo(middle - across * (wide / 2 - Wobble(9) * .3));
+            path.LineTo(outer - across);
+            path.LineTo(inner - across);
             path.EndFigure(true);
         }
     }
@@ -109,7 +103,7 @@ internal sealed class Carved : Control
     {
         // The lit lower lip, the shadow under the upper edge, then the bare wood.
         Pass(Lip, new Pen(Lip, .5), .9);
-        Pass(Edge, new Pen(Edge, .9), -.8);
+        Pass(Edge, new Pen(Edge, .7), -.7);
         Pass(Fresh ? Bright : Wood, null, 0);
 
         void Pass(IBrush brush, Pen? pen, double down)
